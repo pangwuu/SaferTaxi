@@ -79,12 +79,12 @@ struct LicensePlateScannerView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             
-            // Live Camera Viewfinder (Device) or Simulated Viewfinder (Simulator)
-            if scannerService.isCameraAuthorized && scannerService.isCameraAvailable {
+            // Live Camera Viewfinder
+            if scannerService.isCameraAuthorized {
                 LicensePlateCameraPreview(captureSession: scannerService.captureSession)
                     .ignoresSafeArea()
             } else {
-                simulatedCameraBackground
+                cameraPermissionPrompt
             }
             
             // UI Viewfinder Overlay Deck
@@ -97,44 +97,40 @@ struct LicensePlateScannerView: View {
                 Spacer()
                 
                 // Native Apple-Style Viewfinder Frame
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(Color.black.opacity(0.25))
-                        .frame(width: 300, height: 135)
-                    
-                    ViewfinderCornersShape()
-                        .stroke(
-                            statusAccentColor,
-                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round)
-                        )
-                        .frame(width: 300, height: 135)
-                        .scaleEffect(isPulseAnimating ? 1.02 : 1.0)
-                        .animation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true), value: isPulseAnimating)
-                    
-                    VStack(spacing: 4) {
-                        Image(systemName: "camera.viewfinder")
-                            .font(.title2)
-                            .foregroundStyle(statusAccentColor)
-                        Text("Position license plate inside frame")
-                            .font(.caption)
-                            .fontWeight(.medium)
-                            .foregroundStyle(.white.opacity(0.9))
+                if scannerService.isCameraAuthorized {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 16)
+                            .fill(Color.black.opacity(0.2))
+                            .frame(width: 300, height: 135)
+                        
+                        ViewfinderCornersShape()
+                            .stroke(
+                                statusAccentColor,
+                                style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round)
+                            )
+                            .frame(width: 300, height: 135)
+                            .scaleEffect(isPulseAnimating ? 1.02 : 1.0)
+                            .animation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true), value: isPulseAnimating)
+                        
+                        VStack(spacing: 4) {
+                            Image(systemName: "camera.viewfinder")
+                                .font(.title2)
+                                .foregroundStyle(statusAccentColor)
+                            Text("Position license plate inside frame")
+                                .font(.caption)
+                                .fontWeight(.medium)
+                                .foregroundStyle(.white.opacity(0.9))
+                        }
                     }
+                    .onAppear { isPulseAnimating = true }
                 }
-                .onAppear { isPulseAnimating = true }
                 
                 Spacer()
                 
-                // Floating Glass Status Card & Simulator Quick Actions
-                VStack(spacing: 12) {
-                    statusResultGlassCard
-                    
-                    if !scannerService.isCameraAvailable {
-                        simulatorQuickActionsBar
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                // Floating Glass Status Card
+                statusResultGlassCard
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 28)
             }
         }
         .onAppear {
@@ -144,6 +140,33 @@ struct LicensePlateScannerView: View {
         .onDisappear {
             scannerService.stopScanning()
         }
+    }
+    
+    // MARK: - Camera Permission Prompt
+    
+    private var cameraPermissionPrompt: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "camera.fill")
+                .font(.system(size: 48))
+                .foregroundStyle(.gray)
+            Text("Camera Access Required")
+                .font(.headline)
+                .foregroundStyle(.white)
+            Text("SaferTaxi uses your camera to scan and verify license plates against your booking.")
+                .font(.caption)
+                .foregroundStyle(.gray)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.cyan)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
     }
     
     // MARK: - Top Glass Header Card
@@ -235,60 +258,6 @@ struct LicensePlateScannerView: View {
         .shadow(color: Color.black.opacity(0.3), radius: 12, x: 0, y: 6)
     }
     
-    // MARK: - Simulator Quick Actions Bar
-    
-    private var simulatorQuickActionsBar: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Text("SIMULATOR MOCK SCAN")
-                    .font(.caption2)
-                    .fontWeight(.bold)
-                    .foregroundStyle(.cyan)
-                Spacer()
-            }
-            .padding(.horizontal, 4)
-            
-            HStack(spacing: 8) {
-                Button("Match (\(expectedPlateInput.isEmpty ? "7XYZ89" : expectedPlateInput))") {
-                    let target = expectedPlateInput.isEmpty ? "7XYZ89" : expectedPlateInput
-                    simulatePlateScan(target)
-                }
-                .font(.caption2)
-                .fontWeight(.bold)
-                .buttonStyle(.borderedProminent)
-                .tint(.green.opacity(0.7))
-                
-                Button("Mismatch (FAKE12)") {
-                    simulatePlateScan("FAKE12")
-                }
-                .font(.caption2)
-                .fontWeight(.bold)
-                .buttonStyle(.borderedProminent)
-                .tint(.red.opacity(0.7))
-                
-                Button("Taxi (T12345)") {
-                    simulatePlateScan("T12345")
-                }
-                .font(.caption2)
-                .fontWeight(.bold)
-                .buttonStyle(.borderedProminent)
-                .tint(.orange.opacity(0.7))
-            }
-        }
-        .padding(12)
-        .appleUltraThinCard(cornerRadius: 14, strokeColor: Color.white.opacity(0.15))
-    }
-    
-    private func simulatePlateScan(_ plate: String) {
-        let result = LicensePlateSchemaEngine.evaluate(candidates: [plate], expectedPlate: scannerService.expectedPlate)
-        scannerService.scannedResult = result
-        if case .exactMatch = result.status {
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-        } else if case .mismatch = result.status {
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
-        }
-    }
-    
     // MARK: - Status Theme Helpers
     
     private var statusAccentColor: Color {
@@ -339,26 +308,7 @@ struct LicensePlateScannerView: View {
         case .commercialTaxiDetected(let plate, let region):
             return "Plate \(plate) matches \(region) taxi syntax."
         case .noMatch:
-            return scannerService.isCameraAvailable ? "Point camera towards the front or rear vehicle plate." : "Tap a simulation button below to test plate verification."
-        }
-    }
-    
-    private var simulatedCameraBackground: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(red: 0.08, green: 0.10, blue: 0.14), Color.black],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            
-            // Subtle Grid Mesh Pattern
-            VStack {
-                Circle()
-                    .fill(Color.cyan.opacity(0.08))
-                    .frame(width: 350, height: 350)
-                    .blur(radius: 50)
-            }
+            return "Point camera towards the front or rear vehicle plate."
         }
     }
 }

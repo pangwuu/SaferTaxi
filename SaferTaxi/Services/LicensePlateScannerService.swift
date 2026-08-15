@@ -26,49 +26,29 @@ class LicensePlateScannerService: NSObject, ObservableObject, AVCaptureVideoData
     }
     
     func checkCameraAvailability() {
-        #if targetEnvironment(simulator)
-        DispatchQueue.main.async {
-            self.isCameraAvailable = false
-        }
-        #else
-        let hasDevice = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil
+        let hasDevice = (AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) ?? AVCaptureDevice.default(for: .video)) != nil
         DispatchQueue.main.async {
             self.isCameraAvailable = hasDevice
         }
-        #endif
     }
     
     func checkCameraPermission() {
-        #if targetEnvironment(simulator)
-        DispatchQueue.main.async {
-            self.isCameraAuthorized = true
-        }
-        #else
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         DispatchQueue.main.async {
             self.isCameraAuthorized = (status == .authorized)
         }
-        #endif
     }
     
     func setupCaptureSession() {
-        #if targetEnvironment(simulator)
-        return
-        #else
-        guard !isSessionConfigured, isCameraAvailable else { return }
+        guard !isSessionConfigured else { return }
         
         captureSession.beginConfiguration()
-        captureSession.sessionPreset = .high
+        if captureSession.canSetSessionPreset(.high) {
+            captureSession.sessionPreset = .high
+        }
         
         // Find best available back camera
-        var backCamera: AVCaptureDevice?
-        if let device = AVCaptureDevice.default(.builtInTripleCamera, for: .video, position: .back) {
-            backCamera = device
-        } else if let device = AVCaptureDevice.default(.builtInDualCamera, for: .video, position: .back) {
-            backCamera = device
-        } else if let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) {
-            backCamera = device
-        }
+        let backCamera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) ?? AVCaptureDevice.default(for: .video)
         
         if let videoDevice = backCamera,
            let videoInput = try? AVCaptureDeviceInput(device: videoDevice),
@@ -84,29 +64,16 @@ class LicensePlateScannerService: NSObject, ObservableObject, AVCaptureVideoData
         
         captureSession.commitConfiguration()
         isSessionConfigured = true
-        #endif
     }
     
     func startScanning() {
-        #if targetEnvironment(simulator)
-        DispatchQueue.main.async {
-            self.isCameraAuthorized = true
-            self.isCameraAvailable = false
-            self.isScanning = true
-        }
-        #else
-        guard isCameraAvailable else {
-            DispatchQueue.main.async {
-                self.isCameraAvailable = false
-            }
-            return
-        }
-        
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         
         switch status {
         case .authorized:
-            DispatchQueue.main.async { self.isCameraAuthorized = true }
+            DispatchQueue.main.async {
+                self.isCameraAuthorized = true
+            }
             videoQueue.async { [weak self] in
                 guard let self = self else { return }
                 self.setupCaptureSession()
@@ -137,15 +104,9 @@ class LicensePlateScannerService: NSObject, ObservableObject, AVCaptureVideoData
         @unknown default:
             break
         }
-        #endif
     }
     
     func stopScanning() {
-        #if targetEnvironment(simulator)
-        DispatchQueue.main.async {
-            self.isScanning = false
-        }
-        #else
         videoQueue.async { [weak self] in
             guard let self = self, self.captureSession.isRunning else { return }
             self.captureSession.stopRunning()
@@ -153,7 +114,6 @@ class LicensePlateScannerService: NSObject, ObservableObject, AVCaptureVideoData
                 self.isScanning = false
             }
         }
-        #endif
     }
     
     // MARK: - AVCaptureVideoDataOutputSampleBufferDelegate
@@ -170,15 +130,8 @@ class LicensePlateScannerService: NSObject, ObservableObject, AVCaptureVideoData
             
             var textLines: [String] = []
             for obs in observations {
-                // Filter candidate bounding boxes by license plate aspect ratio (1.5 to 6.0)
-                let width = obs.boundingBox.width
-                let height = obs.boundingBox.height
-                let ratio = height > 0 ? width / height : 0
-                
-                if ratio >= 1.5 && ratio <= 6.0 {
-                    if let candidate = obs.topCandidates(1).first {
-                        textLines.append(candidate.string)
-                    }
+                if let candidate = obs.topCandidates(1).first {
+                    textLines.append(candidate.string)
                 }
             }
             
