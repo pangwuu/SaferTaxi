@@ -373,7 +373,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     
     var etaDelayThreshold: TimeInterval = 60
     
-    func recalculateRouteAndETA(force: Bool = false) {
+    func recalculateRouteAndETA(force: Bool = false, isAcceptedDetour: Bool = false) {
         guard let dest = destinationCoordinate else { return }
         if !force && consecutiveRouteFailures >= maxRouteRetries {
             return
@@ -392,12 +392,20 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                         self.routeHistory.append(oldRoute)
                     }
                 }
-                // Lock original route baseline
-                if self.originalRoute == nil {
+                // Lock or Re-anchor original route baseline on accepted detour
+                if isAcceptedDetour || self.originalRoute == nil {
                     self.originalRoute = route
                     self.originalPolyline = route.polyline
-                    self.initialRouteDistance = route.distance
+                    self.initialRouteDistance = self.cumulativeDistanceTraveled + route.distance
                     self.initialExpectedTravelTime = route.expectedTravelTime
+                    if let loc = self.currentLocation {
+                        self.minDistanceToDestination = loc.distance(from: CLLocation(latitude: dest.latitude, longitude: dest.longitude))
+                    }
+                    self.isRouteDeviated = false
+                    self.deviationStartTime = nil
+                    self.movingAwayStartTime = nil
+                    self.currentOffRouteDistance = 0
+                    self.consecutiveAnomalyPings = 0
                 }
                 self.currentRoute = route
                 self.routeError = nil

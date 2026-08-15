@@ -883,4 +883,25 @@ final class SaferTaxiTests: XCTestCase {
         
         XCTAssertNotNil(notif)
     }
+    
+    func testAcceptDetourReanchorsBaselineAndResetsDeviationState() {
+        let lm = viewModel.locationManager
+        let dest = CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
+        lm.destinationCoordinate = dest
+        lm.initialRouteDistance = 5000.0
+        lm.initialExpectedTravelTime = 600.0
+        lm.isRouteDeviated = true
+        lm.deviationStartTime = Date()
+        lm.currentOffRouteDistance = 850.0
+        viewModel.showRouteDeviationAlert = true
+        viewModel.currentState = .active
+        
+        // Call acceptDetour
+        viewModel.acceptDetour()
+        
+        XCTAssertFalse(viewModel.showRouteDeviationAlert)
+        XCTAssertFalse(lm.isRouteDeviated)
+        XCTAssertNil(lm.deviationStartTime)
+        XCTAssertEqual(lm.currentOffRouteDistance, 0)
+    }
 }

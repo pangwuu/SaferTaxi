@@ -288,8 +288,10 @@ class AppViewModel {
         showRouteDeviationAlert = false
         locationManager.isRouteDeviated = false
         locationManager.deviationStartTime = nil
+        locationManager.movingAwayStartTime = nil
+        locationManager.currentOffRouteDistance = 0
         
-        locationManager.recalculateRouteAndETA(force: true)
+        locationManager.recalculateRouteAndETA(force: true, isAcceptedDetour: true)
         if let newETA = locationManager.currentETA {
             let travelTime = max(60, newETA.timeIntervalSince(Date()))
             let proportionalBuffer = ceil(travelTime * 0.10)
