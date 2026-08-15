@@ -70,7 +70,7 @@ struct ViewfinderCornersShape: Shape {
 
 struct LicensePlateScannerView: View {
     @Environment(\.dismiss) var dismiss
-    @StateObject var scannerService = LicensePlateScannerService()
+    @State var scannerService = LicensePlateScannerService()
     
     @State private var expectedPlateInput: String = "7XYZ89"
     @State private var isPulseAnimating = false
@@ -306,7 +306,7 @@ struct LicensePlateScannerView: View {
         case .mismatch(let scanned, let expected):
             return "Scanned plate \(scanned) does not match expected \(expected)."
         case .commercialTaxiDetected(let plate, let region):
-            return "Plate \(plate) matches \(region) taxi syntax."
+            return "Plate \(plate) is a valid \(region) taxi format."
         case .noMatch:
             return "Point camera towards the front or rear vehicle plate."
         }

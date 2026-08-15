@@ -8,11 +8,15 @@ struct SOSView: View {
     @State private var showDisarmOptions = false
     
     private var locationScriptText: String {
-        let coord = viewModel.locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153)
-        let address = viewModel.currentStreetAddress.isEmpty ? "Location near Sydney CBD" : viewModel.currentStreetAddress
         let dest = viewModel.destinationName.isEmpty ? "my destination" : viewModel.destinationName
-        
-        return "EMERGENCY: I need help. My current location is \(address) (GPS: \(String(format: "%.4f", coord.latitude)), \(String(format: "%.4f", coord.longitude))). I am riding in a vehicle towards \(dest)."
+        if !viewModel.currentStreetAddress.isEmpty {
+            return "I need emergency assistance. I am in a vehicle near \(viewModel.currentStreetAddress), traveling towards \(dest)."
+        } else if let coord = viewModel.locationManager.currentLocation?.coordinate {
+            let coordString = String(format: "%.4f, %.4f", coord.latitude, coord.longitude)
+            return "I need emergency assistance. I am in a vehicle near GPS \(coordString), traveling towards \(dest)."
+        } else {
+            return "I need emergency assistance. I am riding in a vehicle traveling towards \(dest)."
+        }
     }
     
     var body: some View {

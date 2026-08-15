@@ -4,7 +4,7 @@ import MapKit
 struct HomeMapView: View {
     var viewModel: AppViewModel
     
-    @StateObject private var searchService = LocationSearchService()
+    @State private var searchService = LocationSearchService()
     @State private var selectedMapItem: MKMapItem?
     @State private var showSettings = false
     @State private var showFavorites = false
@@ -206,7 +206,7 @@ struct HomeMapView: View {
                             .font(.headline)
                             .fontWeight(.bold)
                             .foregroundStyle(Color.primaryText)
-                        Text("Vehicle off expected corridor. Escalating in \(viewModel.deviationPromptSecondsRemaining)s")
+                        Text("Vehicle off planned route. SOS in \(viewModel.deviationPromptSecondsRemaining)s")
                             .font(.caption)
                             .fontWeight(.semibold)
                             .foregroundStyle(.orange)
@@ -220,11 +220,11 @@ struct HomeMapView: View {
                             viewModel.acceptDetour()
                         }
                     }) {
-                        Text("I'm Okay (Accept Detour)")
+                        Text("I'm Okay")
                             .font(.caption)
                             .fontWeight(.bold)
                             .foregroundStyle(.black)
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, 14)
                             .padding(.vertical, 8)
                             .background(Color.green)
                             .clipShape(Capsule())
@@ -236,13 +236,13 @@ struct HomeMapView: View {
                         viewModel.manualSOS()
                     }) {
                         HStack(spacing: 4) {
-                            Image(systemName: "sos")
-                            Text("Emergency SOS")
+                            Image(systemName: "exclamationmark.shield.fill")
+                            Text("SOS")
                         }
                         .font(.caption)
                         .fontWeight(.bold)
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(Color.red)
                         .clipShape(Capsule())
@@ -264,7 +264,7 @@ struct HomeMapView: View {
                         .font(.subheadline)
                         .fontWeight(.bold)
                         .foregroundStyle(Color.primaryText)
-                    Text("Vehicle stopped for >3 min")
+                    Text("Vehicle stopped for >3 mins")
                         .font(.caption2)
                         .foregroundStyle(Color.secondaryText)
                 }
@@ -287,17 +287,17 @@ struct HomeMapView: View {
             .appleGlassCard(cornerRadius: 16, strokeColor: Color.orange.opacity(0.4))
             
         } else if viewModel.showInefficientRideBanner {
-            // Priority 3: Inefficient Route / Fare Scam
+            // Priority 3: Inefficient Route / Long Detour
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.yellow)
                     .font(.title3)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Inefficient Route / Fare Scam")
+                    Text("Long Detour Detected")
                         .font(.subheadline)
                         .fontWeight(.bold)
                         .foregroundStyle(Color.primaryText)
-                    Text(viewModel.inefficientRideDetailsText.isEmpty ? "Excessively long detour detected." : viewModel.inefficientRideDetailsText)
+                    Text(viewModel.inefficientRideDetailsText.isEmpty ? "Ride is significantly longer than original route." : viewModel.inefficientRideDetailsText)
                         .font(.caption2)
                         .foregroundStyle(Color.secondaryText)
                         .lineLimit(1)
@@ -343,7 +343,7 @@ struct HomeMapView: View {
                     Circle()
                         .fill(Color.green)
                         .frame(width: 8, height: 8)
-                    Text("CORRIDOR MONITORED")
+                    Text("ON ROUTE")
                         .font(.caption2)
                         .fontWeight(.bold)
                         .foregroundStyle(.green)
@@ -372,6 +372,7 @@ struct HomeMapView: View {
                         .font(.caption)
                         .foregroundStyle(.gray)
                 }
+                .accessibilityIdentifier("settingsButton")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
@@ -893,7 +894,7 @@ struct HomeMapView: View {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
-                Text("Location Access Denied. Emergency tracking disabled. Tap Settings to enable.")
+                Text("Location Denied: Enable in iOS Settings for safety tracking.")
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(Color.primaryText)
@@ -909,7 +910,7 @@ struct HomeMapView: View {
             HStack(spacing: 8) {
                 Image(systemName: "info.circle.fill")
                     .foregroundStyle(.orange)
-                Text("Location set to 'While In Use'. Please don't close the app — check it periodically or set to 'Always' in Settings.")
+                Text("Background Tracking Limited: Change to 'Always' in iOS Settings.")
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(Color.primaryText)
@@ -925,7 +926,7 @@ struct HomeMapView: View {
             HStack(spacing: 8) {
                 Image(systemName: "questionmark.circle.fill")
                     .foregroundStyle(.orange)
-                Text("Location set to 'Ask Next Time'. Please don't close the app — check it periodically or set to 'Always' in Settings.")
+                Text("Location Permission Needed: Set to 'Always' in iOS Settings.")
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(Color.primaryText)

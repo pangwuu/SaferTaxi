@@ -9,7 +9,6 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         super.init()
         UNUserNotificationCenter.current().delegate = self
         checkStatus()
-        cancelAllAlerts()
     }
     
     func checkStatus() {
@@ -100,7 +99,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     func scheduleUnscheduledStopNotification() {
         let content = UNMutableNotificationContent()
         content.title = "Unscheduled Stop Detected"
-        content.body = "Everything okay with your ride? You've been stopped for 3 minutes."
+        content.body = "Vehicle stopped for >3 mins. Open app to check in."
         content.sound = UNNotificationSound.default
         
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
@@ -112,7 +111,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     func scheduleRouteDeviationNotification() {
         let content = UNMutableNotificationContent()
         content.title = "⚠️ Route Deviation Detected"
-        content.body = "Your ride has departed the expected route. Open SaferTaxi to check in (auto-escalating in 30s)."
+        content.body = "Off planned route. Open app to confirm you're safe (SOS in 30s)."
         content.sound = UNNotificationSound.default
         
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
@@ -124,7 +123,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     func scheduleEmergencySOSNotification() {
         let content = UNMutableNotificationContent()
         content.title = "🚨 EMERGENCY SOS ENGAGED"
-        content.body = "Trip expired or emergency triggered. Emergency contacts notified with your live GPS location."
+        content.body = "Emergency SOS active. Live GPS location shared with emergency contacts."
         content.sound = UNNotificationSound.default
         
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
@@ -135,8 +134,8 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     
     func scheduleInefficientRideNotification(details: String) {
         let content = UNMutableNotificationContent()
-        content.title = "⚠️ Inefficient Route Alert"
-        content.body = details.isEmpty ? "Driver is taking an excessively long or circuitous route (+30% distance vs optimal)." : details
+        content.title = "⚠️ Long Detour Detected"
+        content.body = details.isEmpty ? "Possible detour detected (+30% longer than expected)." : details
         content.sound = UNNotificationSound.default
         
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
