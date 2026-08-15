@@ -31,11 +31,30 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             tripStartTime = nil
             currentGPSPolyline = []
             consecutiveAnomalyPings = 0
+            approvedRoutes = []
+            approvedPolylines = []
+            smoothedSpeedKmh = 0.0
         }
     }
     var currentRoute: MKRoute?
+    var approvedRoutes: [MKRoute] = []
+    var approvedPolylines: [MKPolyline] = []
     var routeHistory: [MKRoute] = []
     var currentOffRouteDistance: CLLocationDistance = 0
+    var smoothedSpeedKmh: Double = 0.0
+    private var lastAutoRerouteEvaluationTime: Date = .distantPast
+    
+    var dynamicOffRouteThreshold: CLLocationDistance {
+        if smoothedSpeedKmh <= 45.0 {
+            return 500.0
+        } else if smoothedSpeedKmh >= 80.0 {
+            return 1200.0
+        } else {
+            let factor = (smoothedSpeedKmh - 45.0) / (80.0 - 45.0)
+            return 500.0 + (factor * 700.0)
+        }
+    }
+    
     var initialETA: Date?
     var currentETA: Date?
     var isCalculatingRoute = false
@@ -332,9 +351,22 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 )
             }
             
-            // Route deviation spatial checks against LOCKED original baseline polyline
-            if let polyline = originalPolyline ?? originalRoute?.polyline ?? currentRoute?.polyline {
-                currentOffRouteDistance = RouteDeviationDetector.distance(from: location.coordinate, to: polyline)
+            // Update 15-second EMA smoothed speed
+            if smoothedSpeedKmh == 0.0 {
+                smoothedSpeedKmh = speedKmh
+            } else if speedKmh > 0 {
+                smoothedSpeedKmh = (0.15 * speedKmh) + (0.85 * smoothedSpeedKmh)
+            }
+            
+            // Route deviation spatial checks against approved multi-route corridor bundle
+            var polylines = approvedPolylines
+            if polylines.isEmpty {
+                if let poly = originalPolyline ?? originalRoute?.polyline ?? currentRoute?.polyline {
+                    polylines = [poly]
+                }
+            }
+            if !polylines.isEmpty {
+                currentOffRouteDistance = RouteDeviationDetector.minDistance(from: location.coordinate, to: polylines)
             } else {
                 currentOffRouteDistance = 0
             }
@@ -358,7 +390,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             
             // Moving away detection: distance has increased > 150m from closest point reached
             let isMovingAway = (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + 150.0)
-            let isOffRoute = currentOffRouteDistance > 500.0
+            let isOffRoute = currentOffRouteDistance > dynamicOffRouteThreshold
             let isDeviating = isMovingAway || isOffRoute
             
             var willFireDeviationAlert = false
@@ -374,6 +406,12 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                         isRouteDeviated = true
                         NotificationCenter.default.post(name: .routeDeviationDetected, object: nil)
                     }
+                }
+                
+                // Dynamic Auto-Reroute Check (Option 2 & Convergence Gate)
+                // When off-route without moving away from destination, attempt quiet dynamic rerouting
+                if isOffRoute && !isMovingAway && Date().timeIntervalSince(lastAutoRerouteEvaluationTime) >= 30.0 {
+                    evaluateDynamicReroute(from: location.coordinate, to: destLocation.coordinate, currentDistToDest: distToDest)
                 }
             } else if currentOffRouteDistance < 200.0 && !isMovingAway {
                 // Only reset when vehicle has genuinely returned to the planned route
@@ -393,6 +431,57 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         }
     }
     
+    private func evaluateDynamicReroute(from currentCoord: CLLocationCoordinate2D, to destCoord: CLLocationCoordinate2D, currentDistToDest: CLLocationDistance) {
+        lastAutoRerouteEvaluationTime = Date()
+        
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: currentCoord))
+        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destCoord))
+        request.transportType = .automobile
+        request.requestsAlternateRoutes = true
+        
+        let directions = MKDirections(request: request)
+        directions.calculate { [weak self] response, error in
+            guard let self = self, let routes = response?.routes, let bestNewRoute = routes.first else { return }
+            DispatchQueue.main.async {
+                let newTravelTime = bestNewRoute.expectedTravelTime
+                let initialDuration = self.initialExpectedTravelTime ?? 600.0
+                let maxAllowedIncrease = initialDuration * 0.15 // 15% of initial trip duration
+                
+                let oldETA = self.currentETA ?? Date().addingTimeInterval(initialDuration)
+                let newETA = Date().addingTimeInterval(newTravelTime)
+                let etaDelta = newETA.timeIntervalSince(oldETA)
+                
+                let isConverging = self.minDistanceToDestination != nil && currentDistToDest <= (self.minDistanceToDestination! + 100.0)
+                let isAcceptableEta = etaDelta <= max(180, maxAllowedIncrease)
+                
+                if (isAcceptableEta || isConverging) && !self.isRouteDeviated {
+                    let topRoutes = Array(routes.prefix(3))
+                    self.approvedRoutes = topRoutes
+                    self.approvedPolylines = topRoutes.map { $0.polyline }
+                    self.originalRoute = bestNewRoute
+                    self.originalPolyline = bestNewRoute.polyline
+                    self.currentRoute = bestNewRoute
+                    self.currentETA = newETA
+                    self.currentOffRouteDistance = 0
+                    self.deviationStartTime = nil
+                    self.consecutiveAnomalyPings = 0
+                    
+                    let deltaMinutes = max(0, Int(round(etaDelta / 60.0)))
+                    NotificationCenter.default.post(
+                        name: .routeAutoAdjusted,
+                        object: nil,
+                        userInfo: [
+                            "newRoute": bestNewRoute,
+                            "newETA": newETA,
+                            "deltaMinutes": deltaMinutes
+                        ]
+                    )
+                }
+            }
+        }
+    }
+    
     func calculateRoute(to destination: CLLocationCoordinate2D, avoidTolls: Bool = false, completion: @escaping (MKRoute?, Date?, Error?) -> Void) {
         let currentLoc = currentLocation ?? CLLocation(latitude: -33.8688, longitude: 151.2093)
         
@@ -403,13 +492,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: currentLoc.coordinate))
         request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
         request.transportType = .automobile
+        request.requestsAlternateRoutes = true
         if avoidTolls {
             if #available(iOS 18.0, *) {
                 request.tollPreference = .avoid
             }
-            // On iOS 17, we still request the route but can't filter tolls via API.
-            // The route will be the same as the default — UI will hide the option
-            // if both ETAs match.
         }
         
         let directions = MKDirections(request: request)
@@ -420,9 +507,15 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     self.isCalculatingRoute = false
                 }
                 
-                if let route = response?.routes.first {
-                    let eta = Date().addingTimeInterval(route.expectedTravelTime)
-                    completion(route, eta, nil)
+                if let routes = response?.routes, !routes.isEmpty {
+                    let topRoutes = Array(routes.prefix(3))
+                    if !avoidTolls {
+                        self.approvedRoutes = topRoutes
+                        self.approvedPolylines = topRoutes.map { $0.polyline }
+                    }
+                    let primaryRoute = topRoutes[0]
+                    let eta = Date().addingTimeInterval(primaryRoute.expectedTravelTime)
+                    completion(primaryRoute, eta, nil)
                 } else {
                     completion(nil, nil, error ?? NSError(domain: "LocationManager", code: -2, userInfo: [NSLocalizedDescriptionKey: "No routes found"]))
                 }
@@ -585,5 +678,6 @@ extension Notification.Name {
     static let routeDeviationDetected = Notification.Name("routeDeviationDetected")
     static let unscheduledStopDetected = Notification.Name("unscheduledStopDetected")
     static let inefficientRideDetected = Notification.Name("inefficientRideDetected")
+    static let routeAutoAdjusted = Notification.Name("routeAutoAdjusted")
 }
 

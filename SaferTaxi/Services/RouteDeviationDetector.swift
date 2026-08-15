@@ -58,6 +58,19 @@ enum RouteDeviationDetector {
         return minDistanceMapPoints * metersPerMapPoint
     }
     
+    /// Computes the minimum perpendicular distance in meters from a coordinate across a bundle of approved polylines.
+    static func minDistance(from coordinate: CLLocationCoordinate2D, to polylines: [MKPolyline]) -> CLLocationDistance {
+        guard !polylines.isEmpty else { return 0 }
+        var lowestDist: CLLocationDistance = .greatestFiniteMagnitude
+        for polyline in polylines {
+            let dist = distance(from: coordinate, to: polyline)
+            if dist < lowestDist {
+                lowestDist = dist
+            }
+        }
+        return lowestDist == .greatestFiniteMagnitude ? 0 : lowestDist
+    }
+    
     private static func distanceToSegment(p: MKMapPoint, a: MKMapPoint, b: MKMapPoint) -> Double {
         let dx = b.x - a.x
         let dy = b.y - a.y

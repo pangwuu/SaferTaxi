@@ -808,6 +808,22 @@ struct HomeMapCanvasView: View {
                         .stroke(Color.gray.opacity(opacity), style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
                 }
                 
+                // Draw alternative approved routes in the multi-route bundle as secondary corridors
+                if locationManager.approvedRoutes.count > 1 {
+                    ForEach(Array(locationManager.approvedRoutes.dropFirst().enumerated()), id: \.offset) { _, altRoute in
+                        MapPolyline(altRoute)
+                            .stroke(
+                                Color.cyan.opacity(0.15),
+                                style: StrokeStyle(lineWidth: 24, lineCap: .round, lineJoin: .round)
+                            )
+                        MapPolyline(altRoute)
+                            .stroke(
+                                Color.cyan.opacity(0.35),
+                                style: StrokeStyle(lineWidth: 3.5, dash: [6, 4])
+                            )
+                    }
+                }
+                
                 // Draw clean safety corridor buffer along the active route
                 if let route = displayedRoute {
                     MapPolyline(route)
@@ -860,7 +876,27 @@ struct ActiveTripTopCapsuleView: View {
     var onOpenSettings: () -> Void
     
     var body: some View {
-        if viewModel.showRouteDeviationAlert {
+        if let toastMsg = viewModel.routeAdjustedToastMessage {
+            // Priority 0: Auto-Reroute Non-Intrusive Pill
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.triangle.branch")
+                    .foregroundStyle(.cyan)
+                    .font(.caption)
+                Text(toastMsg)
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Color.primaryText)
+                Spacer()
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .font(.caption)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .appleGlassCard(cornerRadius: 14, strokeColor: Color.cyan.opacity(0.4))
+            .transition(.move(edge: .top).combined(with: .opacity))
+            
+        } else if viewModel.showRouteDeviationAlert {
             // Priority 1: Deviation Alert
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {

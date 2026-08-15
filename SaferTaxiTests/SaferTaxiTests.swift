@@ -991,4 +991,73 @@ final class SaferTaxiTests: XCTestCase {
         XCTAssertNil(LicensePlateSchemaEngine.checkRegionalTaxiSyntax(plate: "MEL999"))
         XCTAssertNil(LicensePlateSchemaEngine.checkRegionalTaxiSyntax(plate: "TOY123"))
     }
+    
+    func testMultiRouteCorridorBundle_CrossTrackDistance() {
+        // Create 2 distinct polylines (Route A: along lat 40.0; Route B: along lat 40.01)
+        var coordsA = [
+            CLLocationCoordinate2D(latitude: 40.0000, longitude: -74.0000),
+            CLLocationCoordinate2D(latitude: 40.0000, longitude: -73.9000)
+        ]
+        var coordsB = [
+            CLLocationCoordinate2D(latitude: 40.0100, longitude: -74.0000),
+            CLLocationCoordinate2D(latitude: 40.0100, longitude: -73.9000)
+        ]
+        let polyA = MKPolyline(coordinates: &coordsA, count: 2)
+        let polyB = MKPolyline(coordinates: &coordsB, count: 2)
+        
+        // Point close to Route B (lat 40.0101)
+        let testCoordNearB = CLLocationCoordinate2D(latitude: 40.0101, longitude: -73.9500)
+        
+        let distA = RouteDeviationDetector.distance(from: testCoordNearB, to: polyA)
+        let distB = RouteDeviationDetector.distance(from: testCoordNearB, to: polyB)
+        let bundleDist = RouteDeviationDetector.minDistance(from: testCoordNearB, to: [polyA, polyB])
+        
+        XCTAssertGreaterThan(distA, 1000.0, "Point should be >1km from Route A")
+        XCTAssertLessThan(distB, 20.0, "Point should be <20m from Route B")
+        XCTAssertEqual(bundleDist, distB, accuracy: 0.1, "Bundle minDistance must equal distance to Route B")
+    }
+    
+    func testSpeedScaledDynamicOffRouteThreshold() {
+        let lm = LocationManager()
+        
+        // 1. Urban Speed (< 45 km/h) -> 500m
+        lm.smoothedSpeedKmh = 30.0
+        XCTAssertEqual(lm.dynamicOffRouteThreshold, 500.0)
+        
+        // 2. Highway Speed (>= 80 km/h) -> 1200m
+        lm.smoothedSpeedKmh = 90.0
+        XCTAssertEqual(lm.dynamicOffRouteThreshold, 1200.0)
+        
+        // 3. Transition Speed (62.5 km/h: midpoint between 45 and 80) -> 850m
+        lm.smoothedSpeedKmh = 62.5
+        XCTAssertEqual(lm.dynamicOffRouteThreshold, 850.0, accuracy: 1.0)
+    }
+    
+    func testRouteAutoAdjustedNotificationAndToast() {
+        viewModel.startMockTrip()
+        XCTAssertNil(viewModel.routeAdjustedToastMessage)
+        
+        let fakeCoord = CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
+        var coords = [fakeCoord, CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153)]
+        let fakePoly = MKPolyline(coordinates: &coords, count: 2)
+        
+        let newETA = Date().addingTimeInterval(900)
+        
+        // Post routeAutoAdjusted notification
+        NotificationCenter.default.post(
+            name: .routeAutoAdjusted,
+            object: nil,
+            userInfo: [
+                "newRoute": MKRoute(),
+                "newETA": newETA,
+                "deltaMinutes": 2
+            ]
+        )
+        
+        XCTAssertEqual(viewModel.routeAdjustedToastMessage, "Route adjusted · ETA +2m")
+        XCTAssertEqual(viewModel.targetETA?.timeIntervalSince1970, newETA.timeIntervalSince1970)
+        
+        viewModel.performTripCleanup()
+        XCTAssertNil(viewModel.routeAdjustedToastMessage)
+    }
 }

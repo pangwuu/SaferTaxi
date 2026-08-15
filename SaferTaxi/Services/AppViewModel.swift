@@ -4,6 +4,7 @@ import CoreLocation
 import MapKit
 import AudioToolbox
 import MessageUI
+import SwiftUI
 
 @MainActor
 @Observable
@@ -59,6 +60,10 @@ class AppViewModel {
     // Inefficient Ride state
     var showInefficientRideBanner: Bool = false
     var inefficientRideDetailsText: String = ""
+    
+    // Auto-Reroute Non-Intrusive Toast State
+    var routeAdjustedToastMessage: String? = nil
+    private var routeAdjustedDismissTask: Task<Void, Never>? = nil
     
     // SMS Composition state
     var showSMSComposer = false
@@ -170,6 +175,12 @@ class AppViewModel {
             self,
             selector: #selector(handleInefficientRideDetected(_:)),
             name: .inefficientRideDetected,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleRouteAutoAdjusted(_:)),
+            name: .routeAutoAdjusted,
             object: nil
         )
     }
@@ -393,6 +404,52 @@ class AppViewModel {
                 progressFraction: progress,
                 offRouteMeters: locationManager.currentOffRouteDistance
             )
+        }
+    }
+    
+    @objc private func handleRouteAutoAdjusted(_ notification: Notification) {
+        guard currentState == .active else { return }
+        guard let userInfo = notification.userInfo,
+              let newRoute = userInfo["newRoute"] as? MKRoute,
+              let newETA = userInfo["newETA"] as? Date else { return }
+        
+        let deltaMinutes = userInfo["deltaMinutes"] as? Int ?? 0
+        self.targetETA = newETA
+        
+        // Calculate proportional buffer & new end time
+        let travelTime = max(60, newETA.timeIntervalSince(Date()))
+        let proportionalBuffer = ceil(travelTime * 0.10)
+        let settingsBuffer = TimeInterval(settings.safetyBufferMinutes * 60)
+        let safetyBuffer = max(settingsBuffer, proportionalBuffer)
+        let newEndTime = Date().addingTimeInterval(travelTime + safetyBuffer)
+        
+        self.tripEndTime = newEndTime
+        self.remainingTime = max(0, newEndTime.timeIntervalSince(Date()))
+        self.totalTripDuration = max(self.totalTripDuration, self.remainingTime)
+        self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
+        self.updateDisplayTimerString()
+        
+        let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+        LiveActivityManager.shared.updateActivity(
+            status: .onRoute,
+            tripEndDate: newEndTime,
+            etaDate: newETA,
+            progressFraction: progress,
+            offRouteMeters: 0
+        )
+        
+        // Trigger transient toast pill
+        let toastText = deltaMinutes > 0 ? "Route adjusted · ETA +\(deltaMinutes)m" : "Route adjusted · Faster route"
+        self.routeAdjustedToastMessage = toastText
+        
+        routeAdjustedDismissTask?.cancel()
+        routeAdjustedDismissTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if !Task.isCancelled {
+                withAnimation {
+                    self.routeAdjustedToastMessage = nil
+                }
+            }
         }
     }
     
@@ -682,6 +739,10 @@ class AppViewModel {
         self.showArrivalBanner = false
         self.originalTripEndTime = nil
         self.currentState = .idle
+        
+        self.routeAdjustedDismissTask?.cancel()
+        self.routeAdjustedDismissTask = nil
+        self.routeAdjustedToastMessage = nil
         
         LiveActivityManager.shared.endActivity(status: .onRoute)
         TripLogger.tripEnded(reason: "Completed or Cleaned Up")
