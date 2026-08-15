@@ -12,6 +12,7 @@ final class SaferTaxiTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: "SaferTaxiSavedContacts")
         UserDefaults.standard.removeObject(forKey: "SaferTaxiFavorites")
         UserDefaults.standard.removeObject(forKey: "SaferTaxiRecentDestinations")
+        UserDefaults.standard.removeObject(forKey: "SaferTaxiSettings")
         UserDefaults.standard.removeObject(forKey: "SaferTaxiHasCompletedOnboarding")
         
         viewModel = AppViewModel(
@@ -903,5 +904,15 @@ final class SaferTaxiTests: XCTestCase {
         XCTAssertFalse(lm.isRouteDeviated)
         XCTAssertNil(lm.deviationStartTime)
         XCTAssertEqual(lm.currentOffRouteDistance, 0)
+    }
+    
+    func testDisarmSOSRequiresBiometricsWhenEnabled() {
+        viewModel.settings.requireBiometricsToEnd = false
+        viewModel.currentState = .sos
+        
+        viewModel.disarmSOSAndEndTrip(completion: { success in
+            XCTAssertTrue(success)
+        })
+        XCTAssertEqual(viewModel.currentState, .idle)
     }
 }

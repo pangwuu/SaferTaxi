@@ -772,10 +772,30 @@ class AppViewModel {
     }
     
     func disarmSOSAndEndTrip() {
-        SirenManager.shared.stopSiren()
-        StrobeManager.shared.stopStrobe()
-        performTripCleanup()
-        currentState = .idle
+        disarmSOSAndEndTrip { _ in }
+    }
+    
+    func disarmSOSAndEndTrip(completion: @escaping (Bool) -> Void) {
+        if settings.requireBiometricsToEnd {
+            SecurityManager.shared.authenticateUser(reason: "Authenticate with Face ID to disarm emergency and end trip") { [weak self] success, _ in
+                guard let self = self else { return }
+                if success {
+                    SirenManager.shared.stopSiren()
+                    StrobeManager.shared.stopStrobe()
+                    self.performTripCleanup()
+                    self.currentState = .idle
+                    completion(true)
+                } else {
+                    completion(false)
+                }
+            }
+        } else {
+            SirenManager.shared.stopSiren()
+            StrobeManager.shared.stopStrobe()
+            performTripCleanup()
+            currentState = .idle
+            completion(true)
+        }
     }
     
     // MARK: - Foreground Audio Alarm
