@@ -27,8 +27,25 @@ targets:
         NSCameraUsageDescription: "SaferTaxi requires camera access to scan and verify taxi license plates and medallions."
         UIBackgroundModes:
           - location
+        NSSupportsLiveActivities: YES
         UILaunchScreen: {}
         CFBundleDisplayName: "SaferTaxi"
+
+  SaferTaxiWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SaferTaxiWidgets
+      - path: SaferTaxi/Models/SaferTaxiActivityAttributes.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.johnnywu.SaferTaxi.SaferTaxiWidgets
+      DEVELOPMENT_TEAM: "6ZSG9RU5VN"
+      CODE_SIGN_STYLE: Automatic
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: ActivityKit.framework
 
   SaferTaxiTests:
     type: bundle.unit-test

@@ -41,7 +41,7 @@ class AppViewModel {
     // Internal Timers
     private var tripTimer: Timer?
     private var graceTimer: Timer?
-    private var tripEndTime: Date?
+    private(set) var tripEndTime: Date?
     private var originalTripEndTime: Date?
     var showArrivalBanner: Bool = false
     private var wasConnected: Bool = true
@@ -244,6 +244,17 @@ class AppViewModel {
         guard currentState == .active else { return }
         showArrivalBanner = true
         notificationManager.scheduleArrivalReminder()
+        
+        if let endTime = self.tripEndTime {
+            let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+            LiveActivityManager.shared.updateActivity(
+                status: .arrived,
+                tripEndDate: endTime,
+                etaDate: targetETA,
+                progressFraction: progress,
+                offRouteMeters: locationManager.currentOffRouteDistance
+            )
+        }
     }
     
     @objc private func handleRouteDeviationDetected() {
@@ -251,6 +262,18 @@ class AppViewModel {
         showRouteDeviationAlert = true
         deviationPromptSecondsRemaining = 30
         notificationManager.scheduleRouteDeviationNotification()
+        
+        if let endTime = self.tripEndTime {
+            let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+            LiveActivityManager.shared.updateActivity(
+                status: .deviation,
+                tripEndDate: endTime,
+                etaDate: targetETA,
+                progressFraction: progress,
+                offRouteMeters: locationManager.currentOffRouteDistance,
+                deviationRemainingSeconds: deviationPromptSecondsRemaining
+            )
+        }
         
         deviationTimer?.invalidate()
         deviationTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -273,6 +296,17 @@ class AppViewModel {
         guard currentState == .active else { return }
         showUnscheduledStopBanner = true
         notificationManager.scheduleUnscheduledStopNotification()
+        
+        if let endTime = self.tripEndTime {
+            let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+            LiveActivityManager.shared.updateActivity(
+                status: .unscheduledStop,
+                tripEndDate: endTime,
+                etaDate: targetETA,
+                progressFraction: progress,
+                offRouteMeters: locationManager.currentOffRouteDistance
+            )
+        }
     }
     
     @objc private func handleInefficientRideDetected(_ notification: Notification) {
@@ -281,6 +315,17 @@ class AppViewModel {
         let details = notification.userInfo?["details"] as? String ?? "Inefficient route detected (+30% distance/time vs optimal)."
         inefficientRideDetailsText = details
         notificationManager.scheduleInefficientRideNotification(details: details)
+        
+        if let endTime = self.tripEndTime {
+            let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+            LiveActivityManager.shared.updateActivity(
+                status: .inefficientRoute,
+                tripEndDate: endTime,
+                etaDate: targetETA,
+                progressFraction: progress,
+                offRouteMeters: locationManager.currentOffRouteDistance
+            )
+        }
     }
     
     func acceptDetour() {
@@ -306,6 +351,15 @@ class AppViewModel {
             self.totalTripDuration = self.remainingTime
             self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
             self.updateDisplayTimerString()
+            
+            let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+            LiveActivityManager.shared.updateActivity(
+                status: .onRoute,
+                tripEndDate: newEndTime,
+                etaDate: newETA,
+                progressFraction: progress,
+                offRouteMeters: 0
+            )
         }
     }
     
@@ -411,11 +465,10 @@ class AppViewModel {
     func extendTripManually(minutes: Int) {
         guard currentState == .active else { return }
         let addedSeconds = TimeInterval(minutes * 60)
-        let currentEndTime = self.tripEndTime ?? Date().addingTimeInterval(self.remainingTime)
-        let newEndTime = currentEndTime.addingTimeInterval(addedSeconds)
-        self.tripEndTime = newEndTime
-        self.remainingTime = max(0, newEndTime.timeIntervalSince(Date()))
+        self.remainingTime += addedSeconds
         self.totalTripDuration += addedSeconds
+        let newEndTime = (self.tripEndTime ?? Date()).addingTimeInterval(addedSeconds)
+        self.tripEndTime = newEndTime
         
         let newETA = (self.targetETA ?? Date()).addingTimeInterval(addedSeconds)
         self.targetETA = newETA
@@ -428,15 +481,23 @@ class AppViewModel {
         
         self.updateDisplayTimerString()
         self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
+        
+        let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+        LiveActivityManager.shared.updateActivity(
+            status: .onRoute,
+            tripEndDate: newEndTime,
+            etaDate: newETA,
+            progressFraction: progress,
+            offRouteMeters: self.locationManager.currentOffRouteDistance
+        )
     }
     
     func undoLastTripExtension() {
         guard currentState == .active, let seconds = lastManualExtensionSeconds, seconds > 0 else { return }
-        let currentEndTime = self.tripEndTime ?? Date().addingTimeInterval(self.remainingTime)
-        let newEndTime = currentEndTime.addingTimeInterval(-seconds)
-        self.tripEndTime = newEndTime
-        self.remainingTime = max(0, newEndTime.timeIntervalSince(Date()))
+        self.remainingTime = max(0, self.remainingTime - seconds)
         self.totalTripDuration = max(1.0, self.totalTripDuration - seconds)
+        let newEndTime = (self.tripEndTime ?? Date()).addingTimeInterval(-seconds)
+        self.tripEndTime = newEndTime
         
         if let currentTarget = self.targetETA {
             let revertedETA = currentTarget.addingTimeInterval(-seconds)
@@ -449,6 +510,15 @@ class AppViewModel {
         
         self.updateDisplayTimerString()
         self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
+        
+        let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+        LiveActivityManager.shared.updateActivity(
+            status: .onRoute,
+            tripEndDate: newEndTime,
+            etaDate: self.targetETA,
+            progressFraction: progress,
+            offRouteMeters: self.locationManager.currentOffRouteDistance
+        )
     }
     
     // MARK: - Trip lifecycle actions
@@ -524,6 +594,14 @@ class AppViewModel {
         )
         
         startTripTimer()
+        
+        // Start Live Activity & Dynamic Island for this trip
+        LiveActivityManager.shared.startActivity(
+            destination: destinationName,
+            tripEndDate: endTime,
+            totalPlannedDuration: self.totalTripDuration,
+            etaDate: routeETA
+        )
     }
     
     func endTrip(completion: @escaping (Bool) -> Void) {
@@ -572,6 +650,7 @@ class AppViewModel {
         self.originalTripEndTime = nil
         self.currentState = .idle
         
+        LiveActivityManager.shared.endActivity(status: .onRoute)
         TripLogger.tripEnded(reason: "Completed or Cleaned Up")
     }
     
@@ -644,6 +723,16 @@ class AppViewModel {
         TripLogger.tripEscalationEntered(graceSeconds: escalationGraceRemaining)
         notificationManager.scheduleEmergencySOSNotification()
         
+        if let endTime = self.tripEndTime {
+            LiveActivityManager.shared.updateActivity(
+                status: .escalation,
+                tripEndDate: endTime,
+                etaDate: targetETA,
+                progressFraction: 0.0,
+                offRouteMeters: locationManager.currentOffRouteDistance
+            )
+        }
+        
         // Play loudest alarm in foreground
         playAlarmSound()
         
@@ -674,10 +763,19 @@ class AppViewModel {
         
         let extensionTime: TimeInterval = TimeInterval(minutes * 60)
         self.remainingTime = extensionTime
-        self.tripEndTime = Date().addingTimeInterval(extensionTime)
+        let newEndTime = Date().addingTimeInterval(extensionTime)
+        self.tripEndTime = newEndTime
         self.currentState = .active
         
         TripLogger.tripManualExtension(addedMinutes: minutes, newRemainingSeconds: extensionTime)
+        
+        LiveActivityManager.shared.updateActivity(
+            status: .onRoute,
+            tripEndDate: newEndTime,
+            etaDate: targetETA,
+            progressFraction: 1.0,
+            offRouteMeters: locationManager.currentOffRouteDistance
+        )
         
         startTripTimer()
     }
@@ -691,6 +789,16 @@ class AppViewModel {
     private func triggerFinalSOS() {
         currentState = .sos
         notificationManager.scheduleEmergencySOSNotification()
+        
+        if let endTime = self.tripEndTime {
+            LiveActivityManager.shared.updateActivity(
+                status: .sos,
+                tripEndDate: endTime,
+                etaDate: targetETA,
+                progressFraction: 0.0,
+                offRouteMeters: locationManager.currentOffRouteDistance
+            )
+        }
         
         TripLogger.tripSOSTriggered(
             emergencyNumber: localEmergencyNumber,

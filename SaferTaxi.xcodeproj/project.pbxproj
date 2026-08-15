@@ -16,8 +16,10 @@
 		2DA1749066BAC493D987877E /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F31A4935D278644C09560B3B /* SplashView.swift */; };
 		348F4419E03DBD17DBD349C1 /* EmergencyContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95695E1B1BF8B939B3425AFA /* EmergencyContact.swift */; };
 		398141FB4DC9FA84FAEE1A21 /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BCB2BA15ACEEEF2A90FE416 /* ActivityView.swift */; };
+		426655C56E20A72136CCECB1 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D3A809AD218EB6E660B5466 /* LiveActivityManager.swift */; };
 		4568E27CF8D409CB20397009 /* SirenManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9A7863A8775743C5079D51F /* SirenManager.swift */; };
 		490551961BD1AEBB0D67A71A /* PermissionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB214324F8193CA463BA032 /* PermissionsView.swift */; };
+		4A6A14427B717CB97473B59D /* SaferTaxiWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F268187D4E2B5CDCFD17028A /* SaferTaxiWidgetBundle.swift */; };
 		4E2655BAA933D4FC4AC18398 /* DocumentPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1D6540939EE81278636106 /* DocumentPickerView.swift */; };
 		5E015A556CD540036F3A170E /* FavoriteDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8790C832AE6678146FD55185 /* FavoriteDestination.swift */; };
 		5E96AC2F81F80AF1CE54B1F8 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50077252C9BDD34F01E42864 /* RootView.swift */; };
@@ -39,12 +41,17 @@
 		B415B95567D7E360E0B798EF /* LicensePlateSchemaEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 533BDE2053BF8EBAA7FBD872 /* LicensePlateSchemaEngine.swift */; };
 		B444B54526DA244A66506A0D /* SOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBF764B4CF12B6C0038A48B /* SOSView.swift */; };
 		B617632022638AB649810673 /* StrobeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A41D2880B0260DE6439D537 /* StrobeManager.swift */; };
+		B63F42555BA579306B59A65A /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7CC94340D51EDFA517BA4650 /* WidgetKit.framework */; };
 		B915F3A8B7DC8F7C55AF3557 /* ContactsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ECD0F44BC30DB3FD13EE9D5 /* ContactsManager.swift */; };
 		C0E2081697AC790D1C3FFE0A /* RideEfficiencyDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B632CF6E401EF7C55550BA4D /* RideEfficiencyDetector.swift */; };
 		C0F90C103C97292C39664D9A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD65B906B88F560DF5CACAF3 /* Theme.swift */; };
 		C15A0D47999A1CF1D50628D3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB38C338BCEFE156EEA65B08 /* SettingsView.swift */; };
+		CF9009B3F2A0C04A40812234 /* SaferTaxiLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F3A9C9D6E1E1009B7C2D898 /* SaferTaxiLiveActivity.swift */; };
+		DB6EFBAB3230B4F9C6C8A7E1 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A35784696E67BE1CFECF68AB /* ActivityKit.framework */; };
 		DCAD4409D13438E4ABFFC894 /* SMSComposeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 906067BDEDC36CA26C170A0E /* SMSComposeManager.swift */; };
+		E01F0D52A2E2823E9D043A8C /* SaferTaxiActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9ABD50C134AFB7A016F669C /* SaferTaxiActivityAttributes.swift */; };
 		E08F0030D7B03D465BE1F0C8 /* RouteDeviationDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB5C6990F17261D761C7A5D /* RouteDeviationDetector.swift */; };
+		E2C2FDD8905838DB16A14DE4 /* SaferTaxiActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9ABD50C134AFB7A016F669C /* SaferTaxiActivityAttributes.swift */; };
 		EC057B5B0A8268B1E1AEBD2C /* SaferTaxiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3FF7142C54922A87BE0F11 /* SaferTaxiTests.swift */; };
 		ED4572EB7D58616F11B11EFF /* SaferTaxiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 615871322DC26B007B2714EC /* SaferTaxiApp.swift */; };
 		F0E84627A2E370BF3B1B525D /* GPXTrajectorySimulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83912DC69C735D1DCA25C078 /* GPXTrajectorySimulator.swift */; };
@@ -98,13 +105,17 @@
 		584DEE14DA2DF51DD7075E23 /* TimeExtensionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeExtensionSheet.swift; sourceTree = "<group>"; };
 		615871322DC26B007B2714EC /* SaferTaxiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaferTaxiApp.swift; sourceTree = "<group>"; };
 		66804D2C3FC6E67B9FA2E4B4 /* SaferTaxi.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SaferTaxi.entitlements; sourceTree = "<group>"; };
+		6D3A809AD218EB6E660B5466 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityManager.swift; sourceTree = "<group>"; };
 		6EB5C6990F17261D761C7A5D /* RouteDeviationDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteDeviationDetector.swift; sourceTree = "<group>"; };
 		6FEF10767E418035151BA724 /* RecentDestinationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentDestinationsView.swift; sourceTree = "<group>"; };
 		7BCB2BA15ACEEEF2A90FE416 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
+		7CC94340D51EDFA517BA4650 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		83912DC69C735D1DCA25C078 /* GPXTrajectorySimulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXTrajectorySimulator.swift; sourceTree = "<group>"; };
 		8790C832AE6678146FD55185 /* FavoriteDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteDestination.swift; sourceTree = "<group>"; };
 		906067BDEDC36CA26C170A0E /* SMSComposeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMSComposeManager.swift; sourceTree = "<group>"; };
 		95695E1B1BF8B939B3425AFA /* EmergencyContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmergencyContact.swift; sourceTree = "<group>"; };
+		9F3A9C9D6E1E1009B7C2D898 /* SaferTaxiLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaferTaxiLiveActivity.swift; sourceTree = "<group>"; };
+		A35784696E67BE1CFECF68AB /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
 		A66BC1DCE167E54E6BC81413 /* RouteAnomalyDetectorV2.mlpackage */ = {isa = PBXFileReference; path = RouteAnomalyDetectorV2.mlpackage; sourceTree = "<group>"; };
 		A9A7863A8775743C5079D51F /* SirenManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SirenManager.swift; sourceTree = "<group>"; };
 		B632CF6E401EF7C55550BA4D /* RideEfficiencyDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideEfficiencyDetector.swift; sourceTree = "<group>"; };
@@ -113,19 +124,43 @@
 		BAB68979D4B83A64BC26AFBB /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewModel.swift; sourceTree = "<group>"; };
 		CB38C338BCEFE156EEA65B08 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		DD4CB5D26F6DDF526D76A8BF /* ContactPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactPickerView.swift; sourceTree = "<group>"; };
+		DE6A8BB911CFA8C17B267255 /* SaferTaxiWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SaferTaxiWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E2FFE221CA93D1AA758FA1A9 /* HomeMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeMapView.swift; sourceTree = "<group>"; };
 		E57C491821645410A5441E09 /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
 		E5D21A6EA678C41AD79BF558 /* GPXParserService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXParserService.swift; sourceTree = "<group>"; };
 		E658480B7FF579567943B7F9 /* SaferTaxiUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaferTaxiUITests.swift; sourceTree = "<group>"; };
+		E9ABD50C134AFB7A016F669C /* SaferTaxiActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaferTaxiActivityAttributes.swift; sourceTree = "<group>"; };
 		EDC2029A249981D6BDADC697 /* SaferTaxi.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SaferTaxi.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFBF764B4CF12B6C0038A48B /* SOSView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SOSView.swift; sourceTree = "<group>"; };
+		F268187D4E2B5CDCFD17028A /* SaferTaxiWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaferTaxiWidgetBundle.swift; sourceTree = "<group>"; };
 		F31A4935D278644C09560B3B /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
 		F48588687A49A05138984E98 /* SaferTaxiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SaferTaxiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		FABE6CDF86502C32CF185E91 /* ActiveDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveDashboardView.swift; sourceTree = "<group>"; };
 		FD65B906B88F560DF5CACAF3 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
+/* Begin PBXFrameworksBuildPhase section */
+		7696FDD44EB953F7E7050194 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B63F42555BA579306B59A65A /* WidgetKit.framework in Frameworks */,
+				DB6EFBAB3230B4F9C6C8A7E1 /* ActivityKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
 /* Begin PBXGroup section */
+		0E08F287577133B70D1886AE /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A35784696E67BE1CFECF68AB /* ActivityKit.framework */,
+				7CC94340D51EDFA517BA4650 /* WidgetKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		147B0EF30526BCA1A3580703 /* Home */ = {
 			isa = PBXGroup;
 			children = (
@@ -164,6 +199,8 @@
 				91E03084EEA3997CD69EA36E /* SaferTaxi */,
 				84AACD6547CBE4144E0BD734 /* SaferTaxiTests */,
 				6476831619663669B471B409 /* SaferTaxiUITests */,
+				F296782E1BBB21DF5B71C62A /* SaferTaxiWidgets */,
+				0E08F287577133B70D1886AE /* Frameworks */,
 				738F74676C9093D594C69861 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -190,6 +227,7 @@
 				EDC2029A249981D6BDADC697 /* SaferTaxi.app */,
 				33E1A75E6F46D3BEC062662F /* SaferTaxiTests.xctest */,
 				F48588687A49A05138984E98 /* SaferTaxiUITests.xctest */,
+				DE6A8BB911CFA8C17B267255 /* SaferTaxiWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -258,6 +296,7 @@
 				83912DC69C735D1DCA25C078 /* GPXTrajectorySimulator.swift */,
 				381571B6252B62CC1F8A0C41 /* LicensePlateScannerService.swift */,
 				533BDE2053BF8EBAA7FBD872 /* LicensePlateSchemaEngine.swift */,
+				6D3A809AD218EB6E660B5466 /* LiveActivityManager.swift */,
 				2B78BF0E5AD8508A2662E7E9 /* LocationManager.swift */,
 				50385FE44432EF03498EDCF2 /* LocationSearchService.swift */,
 				E57C491821645410A5441E09 /* NetworkMonitor.swift */,
@@ -291,9 +330,19 @@
 				8790C832AE6678146FD55185 /* FavoriteDestination.swift */,
 				03A11DC5C863F67EF9A88D21 /* RecentDestination.swift */,
 				A66BC1DCE167E54E6BC81413 /* RouteAnomalyDetectorV2.mlpackage */,
+				E9ABD50C134AFB7A016F669C /* SaferTaxiActivityAttributes.swift */,
 				0B3CAF09D27D8EAE077A1CFB /* TripState.swift */,
 			);
 			path = Models;
+			sourceTree = "<group>";
+		};
+		F296782E1BBB21DF5B71C62A /* SaferTaxiWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				9F3A9C9D6E1E1009B7C2D898 /* SaferTaxiLiveActivity.swift */,
+				F268187D4E2B5CDCFD17028A /* SaferTaxiWidgetBundle.swift */,
+			);
+			path = SaferTaxiWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -315,6 +364,24 @@
 			productName = SaferTaxi;
 			productReference = EDC2029A249981D6BDADC697 /* SaferTaxi.app */;
 			productType = "com.apple.product-type.application";
+		};
+		21805AE9D01EE8FB3A9558D0 /* SaferTaxiWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E53128D41C0AD0AE46F02579 /* Build configuration list for PBXNativeTarget "SaferTaxiWidgets" */;
+			buildPhases = (
+				A234191100BB02425A3180A9 /* Sources */,
+				7696FDD44EB953F7E7050194 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SaferTaxiWidgets;
+			packageProductDependencies = (
+			);
+			productName = SaferTaxiWidgets;
+			productReference = DE6A8BB911CFA8C17B267255 /* SaferTaxiWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		628F578B8013C49F1D158624 /* SaferTaxiTests */ = {
 			isa = PBXNativeTarget;
@@ -365,6 +432,10 @@
 						DevelopmentTeam = 6ZSG9RU5VN;
 						ProvisioningStyle = Automatic;
 					};
+					21805AE9D01EE8FB3A9558D0 = {
+						DevelopmentTeam = 6ZSG9RU5VN;
+						ProvisioningStyle = Automatic;
+					};
 					628F578B8013C49F1D158624 = {
 						DevelopmentTeam = 6ZSG9RU5VN;
 						ProvisioningStyle = Automatic;
@@ -391,6 +462,7 @@
 			projectRoot = "";
 			targets = (
 				0C622BF3ADEBC506F2D9D39E /* SaferTaxi */,
+				21805AE9D01EE8FB3A9558D0 /* SaferTaxiWidgets */,
 				628F578B8013C49F1D158624 /* SaferTaxiTests */,
 				AE755F50849A6BC24E3F1CC0 /* SaferTaxiUITests */,
 			);
@@ -429,6 +501,7 @@
 				1A36D6E02F23A9FDA2E1E30D /* LicensePlateScannerService.swift in Sources */,
 				60634FAFD108C1ACC7889F56 /* LicensePlateScannerView.swift in Sources */,
 				B415B95567D7E360E0B798EF /* LicensePlateSchemaEngine.swift in Sources */,
+				426655C56E20A72136CCECB1 /* LiveActivityManager.swift in Sources */,
 				2CE71139C55A9DBAB41AAB53 /* LocationManager.swift in Sources */,
 				6420DFEB9DE5D57100D18C1E /* LocationSearchService.swift in Sources */,
 				6BF9695BCAE32A2C046AEB10 /* NetworkMonitor.swift in Sources */,
@@ -442,6 +515,7 @@
 				E08F0030D7B03D465BE1F0C8 /* RouteDeviationDetector.swift in Sources */,
 				DCAD4409D13438E4ABFFC894 /* SMSComposeManager.swift in Sources */,
 				B444B54526DA244A66506A0D /* SOSView.swift in Sources */,
+				E01F0D52A2E2823E9D043A8C /* SaferTaxiActivityAttributes.swift in Sources */,
 				ED4572EB7D58616F11B11EFF /* SaferTaxiApp.swift in Sources */,
 				61C46601344E44C481BA197D /* SecurityManager.swift in Sources */,
 				C15A0D47999A1CF1D50628D3 /* SettingsView.swift in Sources */,
@@ -452,6 +526,16 @@
 				ACB1553616C6BACE7FD6D25A /* TimeExtensionSheet.swift in Sources */,
 				6C9BF3E1A769EB553E5C0C0B /* TripLogger.swift in Sources */,
 				F21B979529B63DCD45FDB19D /* TripState.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A234191100BB02425A3180A9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E2C2FDD8905838DB16A14DE4 /* SaferTaxiActivityAttributes.swift in Sources */,
+				CF9009B3F2A0C04A40812234 /* SaferTaxiLiveActivity.swift in Sources */,
+				4A6A14427B717CB97473B59D /* SaferTaxiWidgetBundle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -495,6 +579,24 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SaferTaxi.app/SaferTaxi";
+			};
+			name = Debug;
+		};
+		239E8121A3F8AD01A89FD9E4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier = "com.apple.widgetkit-extension";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnywu.SaferTaxi.SaferTaxiWidgets;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -718,6 +820,24 @@
 			};
 			name = Debug;
 		};
+		B3F803D2BB5EC33AA83DD3CE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier = "com.apple.widgetkit-extension";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnywu.SaferTaxi.SaferTaxiWidgets;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -753,6 +873,15 @@
 			buildConfigurations = (
 				9CE03221B39EE4717B3337E0 /* Debug */,
 				3707DF4CF3B998EF3C2A09A6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E53128D41C0AD0AE46F02579 /* Build configuration list for PBXNativeTarget "SaferTaxiWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				239E8121A3F8AD01A89FD9E4 /* Debug */,
+				B3F803D2BB5EC33AA83DD3CE /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
