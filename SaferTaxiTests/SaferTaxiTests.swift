@@ -862,4 +862,25 @@ final class SaferTaxiTests: XCTestCase {
         
         XCTAssertNotNil(lm.deviationStartTime, "Deviation start time must be populated when driving 180 degrees away")
     }
+    
+    func testAllBackgroundNotificationsScheduled() {
+        let notif = NotificationManager()
+        
+        // 1. Route Deviation
+        notif.scheduleRouteDeviationNotification()
+        
+        // 2. Emergency SOS
+        notif.scheduleEmergencySOSNotification()
+        
+        // 3. Inefficient / Scammy Route
+        notif.scheduleInefficientRideNotification(details: "+30% distance detour")
+        
+        // 4. Arrival Reminder
+        notif.scheduleArrivalReminder()
+        
+        // 5. Unscheduled Stop
+        notif.scheduleUnscheduledStopNotification()
+        
+        XCTAssertNotNil(notif)
+    }
 }

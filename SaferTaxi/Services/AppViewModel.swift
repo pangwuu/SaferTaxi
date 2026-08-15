@@ -249,6 +249,7 @@ class AppViewModel {
         guard currentState == .active else { return }
         showRouteDeviationAlert = true
         deviationPromptSecondsRemaining = 30
+        notificationManager.scheduleRouteDeviationNotification()
         
         deviationTimer?.invalidate()
         deviationTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -276,7 +277,9 @@ class AppViewModel {
     @objc private func handleInefficientRideDetected(_ notification: Notification) {
         guard currentState == .active else { return }
         showInefficientRideBanner = true
-        inefficientRideDetailsText = notification.userInfo?["details"] as? String ?? "Inefficient route detected (+30% distance/time vs optimal)."
+        let details = notification.userInfo?["details"] as? String ?? "Inefficient route detected (+30% distance/time vs optimal)."
+        inefficientRideDetailsText = details
+        notificationManager.scheduleInefficientRideNotification(details: details)
     }
     
     func acceptDetour() {
@@ -635,6 +638,7 @@ class AppViewModel {
         escalationGraceRemaining = 15
         
         TripLogger.tripEscalationEntered(graceSeconds: escalationGraceRemaining)
+        notificationManager.scheduleEmergencySOSNotification()
         
         // Play loudest alarm in foreground
         playAlarmSound()
@@ -682,6 +686,7 @@ class AppViewModel {
     
     private func triggerFinalSOS() {
         currentState = .sos
+        notificationManager.scheduleEmergencySOSNotification()
         
         TripLogger.tripSOSTriggered(
             emergencyNumber: localEmergencyNumber,

@@ -107,6 +107,42 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(request)
     }
     
+    func scheduleRouteDeviationNotification() {
+        let content = UNMutableNotificationContent()
+        content.title = "⚠️ Route Deviation Detected"
+        content.body = "Your ride has departed the expected route. Open SaferTaxi to check in (auto-escalating in 30s)."
+        content.sound = UNNotificationSound.default
+        
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
+        let request = UNNotificationRequest(identifier: "SaferTaxiRouteDeviation", content: content, trigger: trigger)
+        
+        UNUserNotificationCenter.current().add(request)
+    }
+    
+    func scheduleEmergencySOSNotification() {
+        let content = UNMutableNotificationContent()
+        content.title = "🚨 EMERGENCY SOS ENGAGED"
+        content.body = "Trip expired or emergency triggered. Emergency contacts notified with your live GPS location."
+        content.sound = UNNotificationSound.default
+        
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
+        let request = UNNotificationRequest(identifier: "SaferTaxiEmergencySOS", content: content, trigger: trigger)
+        
+        UNUserNotificationCenter.current().add(request)
+    }
+    
+    func scheduleInefficientRideNotification(details: String) {
+        let content = UNMutableNotificationContent()
+        content.title = "⚠️ Inefficient Route Alert"
+        content.body = details.isEmpty ? "Driver is taking an excessively long or circuitous route (+30% distance vs optimal)." : details
+        content.sound = UNNotificationSound.default
+        
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
+        let request = UNNotificationRequest(identifier: "SaferTaxiInefficientRide", content: content, trigger: trigger)
+        
+        UNUserNotificationCenter.current().add(request)
+    }
+    
     // UNUserNotificationCenterDelegate
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
