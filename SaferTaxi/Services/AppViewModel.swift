@@ -76,6 +76,13 @@ class AppViewModel {
     // Custom Time Extension state
     var showTimeExtensionSheet: Bool = false
     
+    // Simulation Speed Multiplier (Developer / Testing)
+    var simulationSpeedMultiplier: Double = 1.0 {
+        didSet {
+            locationManager.simulationSpeedMultiplier = simulationSpeedMultiplier
+        }
+    }
+    
     init(
         locationManager: LocationManager = LocationManager(),
         notificationManager: NotificationManager = NotificationManager(),
@@ -247,8 +254,9 @@ class AppViewModel {
         deviationTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             guard let self else { return }
             MainActor.assumeIsolated {
-                if self.deviationPromptSecondsRemaining > 1 {
-                    self.deviationPromptSecondsRemaining -= 1
+                let step = max(1, Int(self.simulationSpeedMultiplier))
+                if self.deviationPromptSecondsRemaining > step {
+                    self.deviationPromptSecondsRemaining -= step
                 } else {
                     self.deviationPromptSecondsRemaining = 0
                     self.deviationTimer?.invalidate()
@@ -575,10 +583,9 @@ class AppViewModel {
                     self.wasConnected = self.networkMonitor.isConnected
                 }
                 
-                guard let endTime = self.tripEndTime else { return }
-                let now = Date()
-                if now < endTime {
-                    self.remainingTime = endTime.timeIntervalSince(now)
+                let step = 1.0 * self.simulationSpeedMultiplier
+                if self.remainingTime > step {
+                    self.remainingTime -= step
                     self.updateDisplayTimerString()
                 } else {
                     self.remainingTime = 0
@@ -629,8 +636,9 @@ class AppViewModel {
         graceTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             guard let self else { return }
             MainActor.assumeIsolated {
-                if self.escalationGraceRemaining > 1 {
-                    self.escalationGraceRemaining -= 1
+                let step = max(1, Int(self.simulationSpeedMultiplier))
+                if self.escalationGraceRemaining > step {
+                    self.escalationGraceRemaining -= step
                 } else {
                     self.escalationGraceRemaining = 0
                     self.gracePeriodExpired()

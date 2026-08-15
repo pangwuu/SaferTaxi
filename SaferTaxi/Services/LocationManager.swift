@@ -52,9 +52,12 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     // Arrival proximity tracking
     var hasNotifiedArrival: Bool = false
     
-    // Route deviation tracking
+    // Route deviation & moving away tracking
     var isRouteDeviated: Bool = false
     var deviationStartTime: Date? = nil
+    var minDistanceToDestination: CLLocationDistance? = nil
+    var movingAwayStartTime: Date? = nil
+    var simulationSpeedMultiplier: Double = 1.0
     private var lastDistanceToDestination: CLLocationDistance? = nil
     
     // Unscheduled stop tracking
@@ -138,6 +141,9 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         isUnscheduledStopDetected = false
         deviationStartTime = nil
         isRouteDeviated = false
+        minDistanceToDestination = nil
+        movingAwayStartTime = nil
+        lastDistanceToDestination = nil
         consecutiveAnomalyPings = 0
         isInefficientRideDetected = false
         inefficientRideDetails = ""
@@ -212,7 +218,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             
             // Evaluate Core ML & Heuristic Efficiency
             if initialRouteDistance > 100, let startTime = tripStartTime {
-                let elapsedTime = Date().timeIntervalSince(startTime)
+                let elapsedTime = Date().timeIntervalSince(startTime) * simulationSpeedMultiplier
                 let initialTime = initialExpectedTravelTime ?? currentRoute?.expectedTravelTime ?? 600
                 
                 let eval = RideEfficiencyDetector.evaluate(
@@ -271,7 +277,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             if speedKmh < 5.0 && distToDest > 200 {
                 if stationaryStartTime == nil {
                     stationaryStartTime = Date()
-                } else if let startTime = stationaryStartTime, Date().timeIntervalSince(startTime) >= 180 {
+                } else if let startTime = stationaryStartTime, (Date().timeIntervalSince(startTime) * simulationSpeedMultiplier) >= 180 {
                     if !isUnscheduledStopDetected {
                         isUnscheduledStopDetected = true
                         NotificationCenter.default.post(name: .unscheduledStopDetected, object: nil)
@@ -282,19 +288,32 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 isUnscheduledStopDetected = false
             }
             
-            if speedKmh >= 20.0, let _ = currentRoute {
+            // Track closest distance to destination achieved so far
+            if minDistanceToDestination == nil || distToDest < minDistanceToDestination! {
+                minDistanceToDestination = distToDest
+            }
+            
+            // Moving away detection: distance has increased > 150m from closest point reached
+            let isMovingAway = (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + 150.0) && (speedKmh >= 10.0)
+            if isMovingAway {
+                if movingAwayStartTime == nil {
+                    movingAwayStartTime = Date()
+                }
+            } else {
+                movingAwayStartTime = nil
+            }
+            let movingAwaySeconds = movingAwayStartTime != nil ? (Date().timeIntervalSince(movingAwayStartTime!) * simulationSpeedMultiplier) : 0.0
+            let isSustainedMovingAway = movingAwaySeconds >= 15.0
+            
+            if speedKmh >= 10.0, let _ = currentRoute {
                 let offRouteDist = currentOffRouteDistance
-                let currentDistToDest = location.distance(from: destLocation)
-                let isMovingAway = lastDistanceToDestination != nil && currentDistToDest > (lastDistanceToDestination! + 100)
-                lastDistanceToDestination = currentDistToDest
-                
                 var willFireDeviationAlert = false
                 var deviationSeconds = 0
-                if offRouteDist > 1000 || isMovingAway {
+                if offRouteDist > 1000 || isSustainedMovingAway {
                     if deviationStartTime == nil {
                         deviationStartTime = Date()
                     } else if let startTime = deviationStartTime {
-                        deviationSeconds = Int(Date().timeIntervalSince(startTime))
+                        deviationSeconds = Int(Date().timeIntervalSince(startTime) * simulationSpeedMultiplier)
                         if deviationSeconds >= 45 && !isRouteDeviated {
                             willFireDeviationAlert = true
                             isRouteDeviated = true
@@ -305,7 +324,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     deviationStartTime = nil
                 }
                 
-                if offRouteDist > 100 {
+                if offRouteDist > 100 || isMovingAway {
                     TripLogger.deviationUpdate(
                         offRouteMeters: offRouteDist,
                         isMovingAway: isMovingAway,
@@ -392,29 +411,35 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 self.routeError = nil
                 self.consecutiveRouteFailures = 0
                 
-                // Compare remaining expected driving duration to detect ACTUAL traffic delays
-                var didFireIncremental = false
-                if let prevTravelTime = self.lastExpectedTravelTime, route.expectedTravelTime > prevTravelTime + self.etaDelayThreshold {
-                    let durationIncrease = route.expectedTravelTime - prevTravelTime
-                    didFireIncremental = true
-                    NotificationCenter.default.post(
-                        name: .etaDelayed,
-                        object: nil,
-                        userInfo: ["delay": durationIncrease, "newETA": eta]
-                    )
-                }
+                // Option A: Suppress traffic delay timer extensions whenever off-route distance > 300m OR when moving away for > 15s (or if route is deviated)
+                let isMovingAwayNow = self.movingAwayStartTime != nil && ((Date().timeIntervalSince(self.movingAwayStartTime!) * self.simulationSpeedMultiplier) >= 15.0)
+                let isOffRouteOrDiverging = self.isRouteDeviated || isMovingAwayNow || self.currentOffRouteDistance > 300.0
                 
-                // Cumulative drift check (2x threshold)
-                if !didFireIncremental,
-                   let initial = self.initialExpectedTravelTime,
-                   route.expectedTravelTime > initial + (self.etaDelayThreshold * 2) {
-                    let cumulativeDrift = route.expectedTravelTime - initial
-                    NotificationCenter.default.post(
-                        name: .etaDelayed,
-                        object: nil,
-                        userInfo: ["delay": cumulativeDrift, "newETA": eta]
-                    )
-                    self.initialExpectedTravelTime = route.expectedTravelTime
+                if !isOffRouteOrDiverging {
+                    // Compare remaining expected driving duration to detect ACTUAL traffic delays
+                    var didFireIncremental = false
+                    if let prevTravelTime = self.lastExpectedTravelTime, route.expectedTravelTime > prevTravelTime + self.etaDelayThreshold {
+                        let durationIncrease = route.expectedTravelTime - prevTravelTime
+                        didFireIncremental = true
+                        NotificationCenter.default.post(
+                            name: .etaDelayed,
+                            object: nil,
+                            userInfo: ["delay": durationIncrease, "newETA": eta]
+                        )
+                    }
+                    
+                    // Cumulative drift check (2x threshold)
+                    if !didFireIncremental,
+                       let initial = self.initialExpectedTravelTime,
+                       route.expectedTravelTime > initial + (self.etaDelayThreshold * 2) {
+                        let cumulativeDrift = route.expectedTravelTime - initial
+                        NotificationCenter.default.post(
+                            name: .etaDelayed,
+                            object: nil,
+                            userInfo: ["delay": cumulativeDrift, "newETA": eta]
+                        )
+                        self.initialExpectedTravelTime = route.expectedTravelTime
+                    }
                 }
                 
                 // Timer recovery check (traffic clearing)

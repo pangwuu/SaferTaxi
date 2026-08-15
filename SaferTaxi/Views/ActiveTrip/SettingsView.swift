@@ -279,6 +279,24 @@ struct SettingsView: View {
                 
                 // Section 5: Developer & Testing Suite
                 Section(header: Text("Developer & Testing Suite")) {
+                    HStack {
+                        Label("Sim Speed", systemImage: "gauge.with.needle.fill")
+                            .foregroundStyle(.cyan)
+                        Spacer()
+                        Picker("Speed Multiplier", selection: Binding(
+                            get: { viewModel.simulationSpeedMultiplier },
+                            set: { viewModel.simulationSpeedMultiplier = $0 }
+                        )) {
+                            Text("1x").tag(1.0)
+                            Text("2x").tag(2.0)
+                            Text("5x").tag(5.0)
+                            Text("10x").tag(10.0)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 180)
+                    }
+                    .accessibilityIdentifier("simulationSpeedPicker")
+                    
                     Button(action: {
                         viewModel.startMockTrip()
                         dismiss()

@@ -787,4 +787,60 @@ final class SaferTaxiTests: XCTestCase {
         XCTAssertGreaterThan(lm.cumulativeDistanceTraveled, 3000.0, "Traveled distance must accumulate during kinematic traversal")
         XCTAssertFalse(lm.isInefficientRideDetected, "Normal kinematic traversal must not trigger efficiency alerts")
     }
+    
+    func testSimulationSpeedMultiplier_TimerAcceleration() {
+        let vm = AppViewModel()
+        vm.simulationSpeedMultiplier = 5.0
+        XCTAssertEqual(vm.locationManager.simulationSpeedMultiplier, 5.0)
+    }
+    
+    func testOptionA_TrafficDelaySuppressionWhenOffRoute() {
+        let lm = LocationManager()
+        lm.destinationCoordinate = CLLocationCoordinate2D(latitude: -33.8915, longitude: 151.2767)
+        lm.initialRouteDistance = 5000.0
+        lm.initialExpectedTravelTime = 600.0
+        lm.currentOffRouteDistance = 450.0 // > 300m off route
+        
+        var delayNotificationFired = false
+        let observer = NotificationCenter.default.addObserver(
+            forName: .etaDelayed,
+            object: nil,
+            queue: .main
+        ) { _ in
+            delayNotificationFired = true
+        }
+        
+        lm.recalculateRouteAndETA(force: true)
+        
+        // Notification must NOT fire when off-route > 300m per Option A
+        XCTAssertFalse(delayNotificationFired, "Traffic delay notifications must be suppressed when off-route > 300m")
+        NotificationCenter.default.removeObserver(observer)
+    }
+    
+    func testMovingAway180Degrees_TriggersDeviationTracking() {
+        let lm = LocationManager()
+        let dest = CLLocationCoordinate2D(latitude: -33.8000, longitude: 151.2000) // Destination North
+        lm.destinationCoordinate = dest
+        lm.initialRouteDistance = 6000.0
+        lm.initialExpectedTravelTime = 600.0
+        lm.isGPXSimulationActive = true
+        
+        // Start near destination (-33.8100)
+        let p1 = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: -33.8100, longitude: 151.2000),
+            altitude: 10, horizontalAccuracy: 5, verticalAccuracy: 5, course: 180, speed: 15, timestamp: Date()
+        )
+        lm.handleSimulatedLocation(p1)
+        
+        XCTAssertNotNil(lm.minDistanceToDestination)
+        
+        // Drive south 180 degrees away (-33.8400, ~3.3km further away)
+        let p2 = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: -33.8400, longitude: 151.2000),
+            altitude: 10, horizontalAccuracy: 5, verticalAccuracy: 5, course: 180, speed: 15, timestamp: Date().addingTimeInterval(5)
+        )
+        lm.handleSimulatedLocation(p2)
+        
+        XCTAssertNotNil(lm.movingAwayStartTime, "Moving away start time must be populated when driving 180 degrees away")
+    }
 }
