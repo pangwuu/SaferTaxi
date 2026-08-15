@@ -45,7 +45,6 @@ struct FavoritesView: View {
                         ForEach(viewModel.favoriteDestinations) { fav in
                             Button(action: {
                                 onSelect(fav)
-                                dismiss()
                             }) {
                                 HStack(spacing: 14) {
                                     Image(systemName: fav.iconName)

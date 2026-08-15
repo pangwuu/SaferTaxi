@@ -44,7 +44,6 @@ struct RecentDestinationsView: View {
                             
                             Button(action: {
                                 onSelect(dest)
-                                dismiss()
                             }) {
                                 HStack(spacing: 14) {
                                     Image(systemName: "clock.arrow.circlepath")
@@ -122,11 +121,11 @@ struct RecentDestinationsView: View {
     }
     
     private func isDestinationFavorite(_ dest: RecentDestination) -> Bool {
-        viewModel.favoriteDestinations.contains(where: { $0.name == dest.name })
+        viewModel.favoriteDestinations.contains(where: { $0.name.caseInsensitiveCompare(dest.name) == .orderedSame })
     }
     
     private func toggleFavorite(_ dest: RecentDestination) {
-        if let existing = viewModel.favoriteDestinations.first(where: { $0.name == dest.name }) {
+        if let existing = viewModel.favoriteDestinations.first(where: { $0.name.caseInsensitiveCompare(dest.name) == .orderedSame }) {
             viewModel.removeFavoriteDestination(id: existing.id)
         } else {
             let fav = FavoriteDestination(
@@ -140,9 +139,8 @@ struct RecentDestinationsView: View {
     }
     
     private func formattedDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        return formatter.string(from: date)
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return formatter.localizedString(for: date, relativeTo: Date())
     }
 }

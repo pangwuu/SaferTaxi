@@ -345,14 +345,14 @@ class AppViewModel {
     private func addRecentDestination(name: String, coordinate: CLLocationCoordinate2D) {
         let newDest = RecentDestination(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude, date: Date())
         
-        // Remove existing if same name (approximate match)
-        recentDestinations.removeAll(where: { $0.name == name })
+        // Remove existing if same name (case-insensitive match)
+        recentDestinations.removeAll(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
         
         recentDestinations.insert(newDest, at: 0)
         
-        // Keep only top 5
-        if recentDestinations.count > 5 {
-            recentDestinations = Array(recentDestinations.prefix(5))
+        // Keep top 10
+        if recentDestinations.count > 10 {
+            recentDestinations = Array(recentDestinations.prefix(10))
         }
         
         saveRecentDestinations()

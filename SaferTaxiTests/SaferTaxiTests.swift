@@ -11,6 +11,7 @@ final class SaferTaxiTests: XCTestCase {
         super.setUp()
         UserDefaults.standard.removeObject(forKey: "SaferTaxiSavedContacts")
         UserDefaults.standard.removeObject(forKey: "SaferTaxiFavorites")
+        UserDefaults.standard.removeObject(forKey: "SaferTaxiRecentDestinations")
         UserDefaults.standard.removeObject(forKey: "SaferTaxiHasCompletedOnboarding")
         
         viewModel = AppViewModel(
@@ -77,12 +78,30 @@ final class SaferTaxiTests: XCTestCase {
     
     func testRecentDestinationsLimit() {
         viewModel.recentDestinations = []
-        for i in 1...10 {
+        for i in 1...15 {
             viewModel.selectDestination("Place \(i)", coordinate: CLLocationCoordinate2D(latitude: Double(i), longitude: Double(i)))
         }
         
-        XCTAssertEqual(viewModel.recentDestinations.count, 5)
-        XCTAssertEqual(viewModel.recentDestinations.first?.name, "Place 10")
+        XCTAssertEqual(viewModel.recentDestinations.count, 10)
+        XCTAssertEqual(viewModel.recentDestinations.first?.name, "Place 15")
+    }
+    
+    func testFavoritesAddRemoveAndPersistence() {
+        viewModel.favoriteDestinations = []
+        let fav = FavoriteDestination(name: "Home", latitude: -33.8688, longitude: 151.2093, iconName: "house.fill")
+        viewModel.addFavoriteDestination(fav)
+        
+        XCTAssertEqual(viewModel.favoriteDestinations.count, 1)
+        XCTAssertEqual(viewModel.favoriteDestinations.first?.name, "Home")
+        
+        // Persistence
+        let newVM = AppViewModel()
+        XCTAssertEqual(newVM.favoriteDestinations.count, 1)
+        XCTAssertEqual(newVM.favoriteDestinations.first?.name, "Home")
+        
+        // Remove
+        viewModel.removeFavoriteDestination(id: fav.id)
+        XCTAssertEqual(viewModel.favoriteDestinations.count, 0)
     }
     
     func testRouteDeviationDetector_CrossTrackDistance() {

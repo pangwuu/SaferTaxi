@@ -136,14 +136,20 @@ struct HomeMapView: View {
         }
         .sheet(isPresented: $showFavorites) {
             FavoritesView(viewModel: viewModel) { fav in
-                let mapItem = MKMapItem(placemark: MKPlacemark(coordinate: fav.coordinate))
-                mapItem.name = fav.name
-                selectItem(mapItem)
+                showFavorites = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    let mapItem = MKMapItem(placemark: MKPlacemark(coordinate: fav.coordinate))
+                    mapItem.name = fav.name
+                    selectItem(mapItem)
+                }
             }
         }
         .sheet(isPresented: $showRecents) {
             RecentDestinationsView(viewModel: viewModel) { dest in
-                selectRecentDestination(dest)
+                showRecents = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    selectRecentDestination(dest)
+                }
             }
         }
         .sheet(isPresented: Bindable(viewModel).showLicensePlateScanner) {
@@ -393,6 +399,90 @@ struct HomeMapView: View {
             // Location Warning Banner Inside Solid Panel
             locationStatusHeaderBanner
             
+            // Quick Access Favorites & Recents when Search is focused with empty query
+            if isSearchFocused && searchService.searchQuery.isEmpty && (!viewModel.favoriteDestinations.isEmpty || !viewModel.recentDestinations.isEmpty) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if !viewModel.favoriteDestinations.isEmpty {
+                            Text("FAVORITES")
+                                .font(.caption2)
+                                .fontWeight(.bold)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 4)
+                            
+                            ForEach(viewModel.favoriteDestinations) { fav in
+                                Button(action: {
+                                    let mapItem = MKMapItem(placemark: MKPlacemark(coordinate: fav.coordinate))
+                                    mapItem.name = fav.name
+                                    selectItem(mapItem)
+                                }) {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: fav.iconName)
+                                            .font(.body)
+                                            .foregroundStyle(.yellow)
+                                            .frame(width: 28, height: 28)
+                                            .background(Color.yellow.opacity(0.15))
+                                            .clipShape(Circle())
+                                        
+                                        Text(fav.name)
+                                            .font(.subheadline)
+                                            .fontWeight(.semibold)
+                                            .foregroundStyle(Color.primaryText)
+                                        
+                                        Spacer()
+                                        
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption2)
+                                            .foregroundStyle(.gray.opacity(0.5))
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 6)
+                                }
+                            }
+                        }
+                        
+                        if !viewModel.recentDestinations.isEmpty {
+                            Text("RECENT")
+                                .font(.caption2)
+                                .fontWeight(.bold)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 6)
+                            
+                            ForEach(viewModel.recentDestinations.prefix(4)) { dest in
+                                Button(action: { selectRecentDestination(dest) }) {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: "clock.arrow.circlepath")
+                                            .font(.body)
+                                            .foregroundStyle(.cyan)
+                                            .frame(width: 28, height: 28)
+                                            .background(Color.cyan.opacity(0.15))
+                                            .clipShape(Circle())
+                                        
+                                        Text(dest.name)
+                                            .font(.subheadline)
+                                            .fontWeight(.semibold)
+                                            .foregroundStyle(Color.primaryText)
+                                        
+                                        Spacer()
+                                        
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption2)
+                                            .foregroundStyle(.gray.opacity(0.5))
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 6)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+                .frame(maxHeight: 240)
+                .scrollDismissesKeyboard(.interactively)
+            }
+            
             // Search Results
             if !searchService.completions.isEmpty {
                 ScrollView {
@@ -568,14 +658,36 @@ struct HomeMapView: View {
         
         private func destinationCard(for mapItem: MKMapItem) -> some View {
             VStack(spacing: 14) {
-                // Header row with name + dismiss
-                HStack(alignment: .top) {
+                // Header row with name + favorite toggle + dismiss
+                HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(mapItem.name ?? "Destination")
                             .font(.headline)
                             .foregroundStyle(Color.primaryText)
                     }
                     Spacer()
+                    
+                    let destName = mapItem.name ?? "Destination"
+                    let isFav = viewModel.favoriteDestinations.contains(where: { $0.name.caseInsensitiveCompare(destName) == .orderedSame })
+                    Button(action: {
+                        if let existing = viewModel.favoriteDestinations.first(where: { $0.name.caseInsensitiveCompare(destName) == .orderedSame }) {
+                            viewModel.removeFavoriteDestination(id: existing.id)
+                        } else {
+                            let fav = FavoriteDestination(
+                                name: destName,
+                                latitude: mapItem.placemark.coordinate.latitude,
+                                longitude: mapItem.placemark.coordinate.longitude,
+                                iconName: "star.fill"
+                            )
+                            viewModel.addFavoriteDestination(fav)
+                        }
+                    }) {
+                        Image(systemName: isFav ? "star.fill" : "star")
+                            .font(.title3)
+                            .foregroundStyle(isFav ? .yellow : .gray)
+                            .padding(6)
+                    }
+                    .accessibilityIdentifier("toggleFavoriteDestinationButton")
                     
                     Button(action: {
                         withAnimation {
@@ -751,8 +863,13 @@ struct HomeMapView: View {
         }
         
         private func selectItem(_ item: MKMapItem) {
+            if viewModel.currentState == .active {
+                viewModel.performTripCleanup()
+            }
+            viewModel.currentState = .idle
             self.selectedMapItem = item
             self.searchService.cancelSearch()
+            self.searchService.searchQuery = ""
             self.useTollFreeRoute = false
             self.isSearchFocused = false
             dismissKeyboard()
