@@ -83,3 +83,22 @@ targets:
       DEVELOPMENT_TEAM: "6ZSG9RU5VN"
       CODE_SIGN_STYLE: Automatic
       GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  SaferTaxi:
+    build:
+      targets:
+        SaferTaxi: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - name: SaferTaxiTests
+        - name: SaferTaxiUITests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
