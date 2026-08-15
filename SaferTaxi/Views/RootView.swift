@@ -43,18 +43,9 @@ struct RootView: View {
                     .transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)))
                 }
                 
-            case .idle:
+            case .idle, .active:
                 HomeMapView(viewModel: viewModel)
                     .transition(.opacity)
-                
-            case .active:
-                if viewModel.isDashboardMinimized {
-                    HomeMapView(viewModel: viewModel)
-                        .transition(.opacity)
-                } else {
-                    ActiveDashboardView(viewModel: viewModel)
-                        .transition(.opacity)
-                }
                 
             case .escalation:
                 EscalationView(viewModel: viewModel)

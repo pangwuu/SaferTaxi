@@ -915,4 +915,28 @@ final class SaferTaxiTests: XCTestCase {
         })
         XCTAssertEqual(viewModel.currentState, .idle)
     }
+    
+    func testActiveTripUnifiedState() {
+        viewModel.startMockTrip()
+        XCTAssertEqual(viewModel.currentState, .active)
+        XCTAssertFalse(viewModel.destinationName.isEmpty)
+        XCTAssertGreaterThan(viewModel.remainingTime, 0)
+        
+        // Quick extension test
+        let prevRemaining = viewModel.remainingTime
+        viewModel.extendTripManually(minutes: 5)
+        XCTAssertEqual(viewModel.remainingTime, prevRemaining + 300, accuracy: 2.0)
+        XCTAssertTrue(viewModel.showUndoToast)
+        
+        // Undo extension
+        viewModel.undoLastTripExtension()
+        XCTAssertEqual(viewModel.remainingTime, prevRemaining, accuracy: 2.0)
+        XCTAssertFalse(viewModel.showUndoToast)
+        
+        // End trip
+        viewModel.endTrip { success in
+            XCTAssertTrue(success)
+        }
+        XCTAssertEqual(viewModel.currentState, .idle)
+    }
 }
