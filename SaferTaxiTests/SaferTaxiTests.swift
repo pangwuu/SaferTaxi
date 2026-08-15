@@ -841,6 +841,6 @@ final class SaferTaxiTests: XCTestCase {
         )
         lm.handleSimulatedLocation(p2)
         
-        XCTAssertNotNil(lm.movingAwayStartTime, "Moving away start time must be populated when driving 180 degrees away")
+        XCTAssertNotNil(lm.deviationStartTime, "Deviation start time must be populated when driving 180 degrees away")
     }
 }

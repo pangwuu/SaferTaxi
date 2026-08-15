@@ -142,6 +142,22 @@ struct ActiveDashboardView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 
+                if !viewModel.showRouteDeviationAlert && (viewModel.locationManager.currentOffRouteDistance >= 300 || viewModel.locationManager.movingAwayStartTime != nil) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        Text(viewModel.locationManager.currentOffRouteDistance >= 300 ? "Off Planned Route (+\(Int(viewModel.locationManager.currentOffRouteDistance))m)" : "Heading Away from Destination")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.orange)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color.orange.opacity(0.12))
+                    .clipShape(Capsule())
+                }
+                
                 if viewModel.showRouteDeviationAlert {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 10) {

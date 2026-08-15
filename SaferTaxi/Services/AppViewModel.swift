@@ -474,7 +474,15 @@ class AppViewModel {
         
         // Reset cumulative extension tracking, location manager state, and route history for the new trip
         cumulativeETAExtension = 0
+        let snapshotRoute = locationManager.currentRoute
         locationManager.resetTripState()
+        if let route = snapshotRoute {
+            locationManager.originalRoute = route
+            locationManager.originalPolyline = route.polyline
+            locationManager.initialRouteDistance = route.distance
+            locationManager.initialExpectedTravelTime = route.expectedTravelTime
+            locationManager.currentRoute = route
+        }
         locationManager.routeHistory = []
         locationManager.currentOffRouteDistance = 0
         

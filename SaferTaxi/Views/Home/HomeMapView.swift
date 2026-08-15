@@ -19,6 +19,9 @@ struct HomeMapView: View {
     
     /// The currently displayed route based on toll-free toggle
     private var displayedRoute: MKRoute? {
+        if viewModel.currentState == .active {
+            return viewModel.locationManager.originalRoute ?? viewModel.locationManager.currentRoute
+        }
         if useTollFreeRoute {
             return viewModel.locationManager.tollFreeRoute ?? viewModel.locationManager.currentRoute
         }
@@ -66,10 +69,16 @@ struct HomeMapView: View {
                     }
                 }
                 
-                // Primary active route line
+                // Primary active baseline route line (Cyan)
                 if let route = displayedRoute {
                     MapPolyline(route)
                         .stroke(Color.cyan, lineWidth: 5)
+                }
+                
+                // Actual driven path (turns orange/red if deviating)
+                if viewModel.currentState == .active && viewModel.locationManager.currentGPSPolyline.count >= 2 {
+                    MapPolyline(coordinates: viewModel.locationManager.currentGPSPolyline)
+                        .stroke(corridorColor, lineWidth: 4)
                 }
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)

@@ -294,46 +294,36 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             }
             
             // Moving away detection: distance has increased > 150m from closest point reached
-            let isMovingAway = (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + 150.0) && (speedKmh >= 10.0)
-            if isMovingAway {
-                if movingAwayStartTime == nil {
-                    movingAwayStartTime = Date()
-                }
-            } else {
-                movingAwayStartTime = nil
-            }
-            let movingAwaySeconds = movingAwayStartTime != nil ? (Date().timeIntervalSince(movingAwayStartTime!) * simulationSpeedMultiplier) : 0.0
-            let isSustainedMovingAway = movingAwaySeconds >= 15.0
+            let isMovingAway = (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + 150.0)
+            let isOffRoute = currentOffRouteDistance > 500.0
+            let isDeviating = isMovingAway || isOffRoute
             
-            if speedKmh >= 10.0, let _ = currentRoute {
-                let offRouteDist = currentOffRouteDistance
-                var willFireDeviationAlert = false
-                var deviationSeconds = 0
-                if offRouteDist > 1000 || isSustainedMovingAway {
-                    if deviationStartTime == nil {
-                        deviationStartTime = Date()
-                    } else if let startTime = deviationStartTime {
-                        deviationSeconds = Int(Date().timeIntervalSince(startTime) * simulationSpeedMultiplier)
-                        if deviationSeconds >= 45 && !isRouteDeviated {
-                            willFireDeviationAlert = true
-                            isRouteDeviated = true
-                            NotificationCenter.default.post(name: .routeDeviationDetected, object: nil)
-                        }
+            var willFireDeviationAlert = false
+            var deviationSeconds = 0
+            
+            if isDeviating {
+                if deviationStartTime == nil {
+                    deviationStartTime = Date()
+                } else if let startTime = deviationStartTime {
+                    deviationSeconds = Int(Date().timeIntervalSince(startTime) * simulationSpeedMultiplier)
+                    if deviationSeconds >= 45 && !isRouteDeviated {
+                        willFireDeviationAlert = true
+                        isRouteDeviated = true
+                        NotificationCenter.default.post(name: .routeDeviationDetected, object: nil)
                     }
-                } else {
-                    deviationStartTime = nil
                 }
-                
-                if offRouteDist > 100 || isMovingAway {
-                    TripLogger.deviationUpdate(
-                        offRouteMeters: offRouteDist,
-                        isMovingAway: isMovingAway,
-                        deviationSeconds: deviationSeconds,
-                        isAlertFired: willFireDeviationAlert
-                    )
-                }
-            } else {
+            } else if currentOffRouteDistance < 200.0 && !isMovingAway {
+                // Only reset when vehicle has genuinely returned to the planned route
                 deviationStartTime = nil
+            }
+            
+            if currentOffRouteDistance > 100 || isMovingAway {
+                TripLogger.deviationUpdate(
+                    offRouteMeters: currentOffRouteDistance,
+                    isMovingAway: isMovingAway,
+                    deviationSeconds: deviationSeconds,
+                    isAlertFired: willFireDeviationAlert
+                )
             }
             
             recalculateRouteAndETA()
@@ -402,17 +392,19 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                         self.routeHistory.append(oldRoute)
                     }
                 }
+                // Lock original route baseline
                 if self.originalRoute == nil {
                     self.originalRoute = route
                     self.originalPolyline = route.polyline
                     self.initialRouteDistance = route.distance
+                    self.initialExpectedTravelTime = route.expectedTravelTime
                 }
                 self.currentRoute = route
                 self.routeError = nil
                 self.consecutiveRouteFailures = 0
                 
-                // Option A: Suppress traffic delay timer extensions whenever off-route distance > 300m OR when moving away for > 15s (or if route is deviated)
-                let isMovingAwayNow = self.movingAwayStartTime != nil && ((Date().timeIntervalSince(self.movingAwayStartTime!) * self.simulationSpeedMultiplier) >= 15.0)
+                // Option A: Suppress traffic delay timer extensions whenever off-route > 300m OR when moving away
+                let isMovingAwayNow = (self.minDistanceToDestination != nil) && (self.currentLocation != nil) && (self.currentLocation!.distance(from: CLLocation(latitude: dest.latitude, longitude: dest.longitude)) > self.minDistanceToDestination! + 150.0)
                 let isOffRouteOrDiverging = self.isRouteDeviated || isMovingAwayNow || self.currentOffRouteDistance > 300.0
                 
                 if !isOffRouteOrDiverging {
