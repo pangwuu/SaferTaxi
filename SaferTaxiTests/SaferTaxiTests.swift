@@ -199,6 +199,9 @@ final class SaferTaxiTests: XCTestCase {
         viewModel.manualSOS()
         
         XCTAssertEqual(viewModel.currentState, .sos)
+        XCTAssertFalse(viewModel.showSMSComposer)
+        
+        viewModel.sendEmergencySMS()
         XCTAssertTrue(viewModel.showSMSComposer)
     }
     
@@ -651,5 +654,137 @@ final class SaferTaxiTests: XCTestCase {
         XCTAssertGreaterThan(lm.cumulativeDistanceTraveled, 500.0, "Distance must accumulate cleanly during simulated replay")
         XCTAssertFalse(lm.isInefficientRideDetected, "Normal trajectory must not trigger efficiency alerts")
         XCTAssertFalse(lm.isRouteDeviated, "Normal trajectory must not trigger deviation alerts")
+    }
+    
+    // MARK: - Option 4: Headless Stress & Fuzz Test Suite
+    
+    func testFuzzTesting_MathAndBoundaries() {
+        // Boundary 1: Extreme Vehicle Speeds (0 to 300 km/h)
+        let speedsKmh: [Double] = [0.0, 0.1, 5.0, 50.0, 120.0, 250.0, 300.0]
+        for spd in speedsKmh {
+            let speedMs = spd / 3.6
+            let loc = CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093),
+                altitude: 0,
+                horizontalAccuracy: 5,
+                verticalAccuracy: 5,
+                course: 0,
+                speed: speedMs,
+                timestamp: Date()
+            )
+            XCTAssertFalse(loc.speed.isNaN, "Speed must remain a valid number")
+        }
+        
+        // Boundary 2: Zero & Negative Durations / Distances
+        let edgeCases: [(dist: Double, dur: Double, expDist: Double, expDur: Double)] = [
+            (0.0, 0.0, 100.0, 60.0),
+            (-500.0, -120.0, 1000.0, 300.0),
+            (100000.0, 1.0, 100.0, 10.0),
+            (50.0, 100000.0, 1000.0, 600.0)
+        ]
+        
+        for caseItem in edgeCases {
+            let eval = RideEfficiencyDetector.evaluate(
+                currentPolyline: [
+                    CLLocationCoordinate2D(latitude: 0, longitude: 0),
+                    CLLocationCoordinate2D(latitude: 0.1, longitude: 0.1)
+                ],
+                cumulativeDistanceMeters: caseItem.dist,
+                initialRouteDistanceMeters: caseItem.expDist,
+                elapsedTimeSeconds: caseItem.dur,
+                initialTravelTimeSeconds: caseItem.expDur,
+                isTrafficDelayed: false,
+                currentOffRouteDistanceMeters: 0
+            )
+            
+            XCTAssertFalse(eval.sinuosity.isNaN, "Sinuosity must never be NaN")
+            XCTAssertFalse(eval.anomalyScore.isNaN, "Anomaly score must never be NaN")
+            XCTAssertFalse(eval.detourProbability.isNaN, "Detour probability must never be NaN")
+            XCTAssertGreaterThanOrEqual(eval.detourProbability, 0.0)
+            XCTAssertLessThanOrEqual(eval.detourProbability, 1.0)
+        }
+        
+        // Boundary 3: Spatial extremes (Poles & Antimeridian)
+        let polarCoords = [
+            CLLocationCoordinate2D(latitude: 89.9, longitude: 179.9),
+            CLLocationCoordinate2D(latitude: -89.9, longitude: -179.9),
+            CLLocationCoordinate2D(latitude: 0.0, longitude: 0.0)
+        ]
+        for c in polarCoords {
+            let d = RideEfficiencyDetector.haversineDistanceKm(from: c, to: polarCoords[2])
+            XCTAssertFalse(d.isNaN, "Haversine distance at poles must not be NaN")
+            XCTAssertGreaterThanOrEqual(d, 0.0)
+        }
+    }
+    
+    func testMonteCarlo_5000Permutations() {
+        var rng = SystemRandomNumberGenerator()
+        
+        for _ in 0..<5000 {
+            // Generate randomized distance & duration ratios
+            let randomDist = Double.random(in: 100.0...50000.0, using: &rng)
+            let randomExpDist = Double.random(in: 500.0...20000.0, using: &rng)
+            let randomDur = Double.random(in: 10.0...7200.0, using: &rng)
+            let randomExpDur = Double.random(in: 60.0...3600.0, using: &rng)
+            let isTraffic = Bool.random(using: &rng)
+            
+            let p1 = CLLocationCoordinate2D(
+                latitude: Double.random(in: -34.0 ... -33.0, using: &rng),
+                longitude: Double.random(in: 151.0 ... 152.0, using: &rng)
+            )
+            let p2 = CLLocationCoordinate2D(
+                latitude: Double.random(in: -34.0 ... -33.0, using: &rng),
+                longitude: Double.random(in: 151.0 ... 152.0, using: &rng)
+            )
+            
+            let eval = RideEfficiencyDetector.evaluate(
+                currentPolyline: [p1, p2],
+                cumulativeDistanceMeters: randomDist,
+                initialRouteDistanceMeters: randomExpDist,
+                elapsedTimeSeconds: randomDur,
+                initialTravelTimeSeconds: randomExpDur,
+                isTrafficDelayed: isTraffic,
+                currentOffRouteDistanceMeters: Double.random(in: 0...3000, using: &rng)
+            )
+            
+            XCTAssertGreaterThanOrEqual(eval.sinuosity, 1.0, "Sinuosity must always be >= 1.0")
+            XCTAssertGreaterThanOrEqual(eval.anomalyScore, 0.0)
+            XCTAssertLessThanOrEqual(eval.anomalyScore, 1.0)
+            XCTAssertFalse(eval.detailsMessage.isEmpty, "Details message must not be empty")
+        }
+    }
+    
+    func testKinematicTraversing_EndToEnd() {
+        let lm = LocationManager()
+        lm.destinationCoordinate = CLLocationCoordinate2D(latitude: -33.8915, longitude: 151.2767)
+        lm.initialRouteDistance = 7200.0
+        lm.initialExpectedTravelTime = 900.0
+        lm.isGPXSimulationActive = true
+        
+        // Feed 50 simulated kinematic steps
+        var currentLat = -33.8688
+        var currentLon = 151.2093
+        let destLat = -33.8915
+        let destLon = 151.2767
+        
+        for step in 0..<50 {
+            let frac = Double(step) / 50.0
+            currentLat = -33.8688 + frac * (destLat - (-33.8688))
+            currentLon = 151.2093 + frac * (destLon - 151.2093)
+            
+            let loc = CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: currentLat, longitude: currentLon),
+                altitude: 15.0,
+                horizontalAccuracy: 4.0,
+                verticalAccuracy: 4.0,
+                course: 135.0,
+                speed: 15.0, // ~54 km/h
+                timestamp: Date().addingTimeInterval(Double(step) * 2.0)
+            )
+            lm.handleSimulatedLocation(loc)
+        }
+        
+        XCTAssertGreaterThan(lm.cumulativeDistanceTraveled, 3000.0, "Traveled distance must accumulate during kinematic traversal")
+        XCTAssertFalse(lm.isInefficientRideDetected, "Normal kinematic traversal must not trigger efficiency alerts")
     }
 }

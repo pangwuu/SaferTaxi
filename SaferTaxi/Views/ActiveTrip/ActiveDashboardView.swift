@@ -106,6 +106,7 @@ struct ActiveDashboardView: View {
                             .background(Color.cardBorder)
                             .clipShape(Circle())
                     }
+                    .accessibilityIdentifier("settingsButton")
                     
                     Button(action: {
                         withAnimation {

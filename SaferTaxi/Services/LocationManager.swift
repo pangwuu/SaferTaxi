@@ -360,7 +360,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     
     private var lastRecalculationTime = Date.distantPast
     private var lastExpectedTravelTime: TimeInterval?
-    private var initialExpectedTravelTime: TimeInterval?
+    var initialExpectedTravelTime: TimeInterval?
     
     var etaDelayThreshold: TimeInterval = 60
     

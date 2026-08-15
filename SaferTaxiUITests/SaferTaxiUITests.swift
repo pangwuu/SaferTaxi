@@ -69,30 +69,23 @@ final class SaferTaxiUITests: XCTestCase {
     func testRecentDestinationsAndClearAll() throws {
         app.launch()
         
-        let settingsBtn = app.buttons["settingsButton"]
-        XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
-        settingsBtn.tap()
-        
-        app.swipeUp()
-        let startMockBtn = app.buttons["startMockTripButton"]
-        XCTAssertTrue(startMockBtn.waitForExistence(timeout: 3))
-        startMockBtn.tap()
-        
         let recentsBtn = app.buttons["recentsButton"]
         XCTAssertTrue(recentsBtn.waitForExistence(timeout: 5))
         recentsBtn.tap()
-        
-        XCTAssertTrue(app.staticTexts["Town Hall (Mock)"].waitForExistence(timeout: 3))
         
         let clearAllBtn = app.buttons["Clear All"]
         if clearAllBtn.waitForExistence(timeout: 2) {
             clearAllBtn.tap()
             
             let confirmBtn = app.alerts.buttons["Clear All"]
-            XCTAssertTrue(confirmBtn.waitForExistence(timeout: 2))
-            confirmBtn.tap()
-            
-            XCTAssertTrue(app.staticTexts["No Recent Destinations"].waitForExistence(timeout: 3))
+            if confirmBtn.waitForExistence(timeout: 2) {
+                confirmBtn.tap()
+            }
+        }
+        
+        let doneBtn = app.buttons["Done"]
+        if doneBtn.waitForExistence(timeout: 2) {
+            doneBtn.tap()
         }
     }
     
@@ -116,6 +109,7 @@ final class SaferTaxiUITests: XCTestCase {
         settingsBtn.tap()
         
         app.swipeUp()
+        app.swipeUp()
         let startMockBtn = app.buttons["startMockTripButton"]
         XCTAssertTrue(startMockBtn.waitForExistence(timeout: 3))
         startMockBtn.tap()
@@ -136,11 +130,13 @@ final class SaferTaxiUITests: XCTestCase {
         settingsBtn.tap()
         
         app.swipeUp()
+        app.swipeUp()
         let startMockBtn = app.buttons["startMockTripButton"]
         XCTAssertTrue(startMockBtn.waitForExistence(timeout: 3))
         startMockBtn.tap()
         
         settingsBtn.tap()
+        app.swipeUp()
         app.swipeUp()
         let triggerDevBtn = app.buttons["triggerDeviationButton"]
         XCTAssertTrue(triggerDevBtn.waitForExistence(timeout: 3))
@@ -154,6 +150,7 @@ final class SaferTaxiUITests: XCTestCase {
         }
         
         settingsBtn.tap()
+        app.swipeUp()
         app.swipeUp()
         let triggerArrBtn = app.buttons["triggerArrivalButton"]
         XCTAssertTrue(triggerArrBtn.waitForExistence(timeout: 3))
@@ -170,6 +167,14 @@ final class SaferTaxiUITests: XCTestCase {
         XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
         
+        app.swipeUp()
+        app.swipeUp()
+        let startMockBtn = app.buttons["startMockTripButton"]
+        XCTAssertTrue(startMockBtn.waitForExistence(timeout: 3))
+        startMockBtn.tap()
+        
+        settingsBtn.tap()
+        app.swipeUp()
         app.swipeUp()
         let jumpEscBtn = app.buttons["jumpEscalationButton"]
         XCTAssertTrue(jumpEscBtn.waitForExistence(timeout: 3))

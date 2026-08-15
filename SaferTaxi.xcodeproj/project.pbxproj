@@ -33,7 +33,6 @@
 		899109B51D53CFF052AFB173 /* SaferTaxiUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E658480B7FF579567943B7F9 /* SaferTaxiUITests.swift */; };
 		8D492E69EAF1557CCD5C95BE /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D79568BF9DDE9E4987421D7 /* NotificationManager.swift */; };
 		8EC4033BE11E9234AF1F5E02 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451A2983B528EBE8CE6750EE /* DesignSystem.swift */; };
-		A6344CE583447A6FB2FC4223 /* Info 2.plist in Resources */ = {isa = PBXBuildFile; fileRef = C49DF8FCEAA49D48039266F7 /* Info 2.plist */; };
 		AC8150E7EE402ACD3C2117B0 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B85372E22AE50E68FA261D7D /* FavoritesView.swift */; };
 		ACB1553616C6BACE7FD6D25A /* TimeExtensionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 584DEE14DA2DF51DD7075E23 /* TimeExtensionSheet.swift */; };
 		B20A527FF8B1D0F6C9C36737 /* HomeMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2FFE221CA93D1AA758FA1A9 /* HomeMapView.swift */; };
@@ -112,7 +111,6 @@
 		B85372E22AE50E68FA261D7D /* FavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesView.swift; sourceTree = "<group>"; };
 		B9701269EF218678A2EED21D /* EscalationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EscalationView.swift; sourceTree = "<group>"; };
 		BAB68979D4B83A64BC26AFBB /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewModel.swift; sourceTree = "<group>"; };
-		C49DF8FCEAA49D48039266F7 /* Info 2.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "Info 2.plist"; sourceTree = "<group>"; };
 		CB38C338BCEFE156EEA65B08 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		DD4CB5D26F6DDF526D76A8BF /* ContactPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactPickerView.swift; sourceTree = "<group>"; };
 		E2FFE221CA93D1AA758FA1A9 /* HomeMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeMapView.swift; sourceTree = "<group>"; };
@@ -207,7 +205,6 @@
 		91E03084EEA3997CD69EA36E /* SaferTaxi */ = {
 			isa = PBXGroup;
 			children = (
-				C49DF8FCEAA49D48039266F7 /* Info 2.plist */,
 				45A7E76F8764E4477EF0F1EA /* Info.plist */,
 				66804D2C3FC6E67B9FA2E4B4 /* SaferTaxi.entitlements */,
 				615871322DC26B007B2714EC /* SaferTaxiApp.swift */,
@@ -307,7 +304,6 @@
 			buildConfigurationList = 029D27107A4E869954D62E6C /* Build configuration list for PBXNativeTarget "SaferTaxi" */;
 			buildPhases = (
 				A1B6A5AE9487E9063311366F /* Sources */,
-				9E94D21DAD0FC40BA72FC4E8 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -400,17 +396,6 @@
 			);
 		};
 /* End PBXProject section */
-
-/* Begin PBXResourcesBuildPhase section */
-		9E94D21DAD0FC40BA72FC4E8 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				A6344CE583447A6FB2FC4223 /* Info 2.plist in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		443DD42031F174BBBA0D7253 /* Sources */ = {

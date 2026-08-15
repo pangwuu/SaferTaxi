@@ -26,3 +26,9 @@ fastlane/test_output
 *.swp
 *~
 *.orig
+
+# Extended Real Taxi Test Datasets (>15 trajectories)
+data/extended_taxi_tests/
+data/
+*.extended.gpx
+scratch/extended_dataset/

@@ -71,8 +71,8 @@ enum RideEfficiencyDetector {
         let distanceRatio = actualKm / expectedKm
         let durationRatio = elapsedMins / expectedMins
         
-        let distanceExcessPercent = max(0, Int((distanceRatio - 1.0) * 100))
-        let durationExcessPercent = max(0, Int((durationRatio - 1.0) * 100))
+        let distanceExcessPercent = max(0, Int(round((distanceRatio - 1.0) * 100)))
+        let durationExcessPercent = max(0, Int(round((durationRatio - 1.0) * 100)))
         
         // Sinuosity (Polyline Length / Direct Displacement)
         var sinuosity: Double = 1.0
