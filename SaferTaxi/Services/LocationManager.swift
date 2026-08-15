@@ -140,6 +140,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         }
     }
     
+    func acknowledgeUnscheduledStop() {
+        stationaryStartTime = Date()
+        isUnscheduledStopDetected = false
+    }
+    
     @objc func refreshAuthorizationStatus() {
         DispatchQueue.main.async {
             self.authorizationStatus = self.locationManager.authorizationStatus

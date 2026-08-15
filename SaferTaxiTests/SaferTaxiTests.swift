@@ -361,6 +361,11 @@ final class SaferTaxiTests: XCTestCase {
         XCTAssertTrue(viewModel.showUnscheduledStopBanner)
         XCTAssertTrue(viewModel.locationManager.isUnscheduledStopDetected)
         
+        // Acknowledge stop
+        viewModel.acknowledgeUnscheduledStop()
+        XCTAssertFalse(viewModel.showUnscheduledStopBanner)
+        XCTAssertFalse(viewModel.locationManager.isUnscheduledStopDetected)
+        
         viewModel.performTripCleanup()
         XCTAssertFalse(viewModel.showUnscheduledStopBanner)
         XCTAssertFalse(viewModel.locationManager.isUnscheduledStopDetected)
@@ -416,6 +421,9 @@ final class SaferTaxiTests: XCTestCase {
         viewModel.debugTriggerInefficientRide()
         XCTAssertTrue(viewModel.showInefficientRideBanner)
         XCTAssertTrue(viewModel.locationManager.isInefficientRideDetected)
+        
+        viewModel.dismissInefficientRideBanner()
+        XCTAssertFalse(viewModel.showInefficientRideBanner)
         
         viewModel.performTripCleanup()
         XCTAssertFalse(viewModel.showInefficientRideBanner)
@@ -938,5 +946,49 @@ final class SaferTaxiTests: XCTestCase {
             XCTAssertTrue(success)
         }
         XCTAssertEqual(viewModel.currentState, .idle)
+    }
+    
+    func testInternationalPhoneSanitization() {
+        let manager = viewModel.contactsManager
+        manager.savedContacts = []
+        
+        manager.addContact(EmergencyContact(name: "US Friend", phoneNumber: "+1 (555) 123-4567"))
+        XCTAssertEqual(manager.savedContacts.first?.phoneNumber, "+15551234567")
+        
+        manager.addContact(EmergencyContact(name: "AU Friend", phoneNumber: "+61 412 345 678"))
+        XCTAssertEqual(manager.savedContacts.last?.phoneNumber, "+61412345678")
+    }
+    
+    func testOpticalConfusionPairsMatching() {
+        // (S, 5) confusion
+        XCTAssertTrue(LicensePlateSchemaEngine.isCloseMatch("7XYZ85", "7XYZ8S"))
+        XCTAssertTrue(LicensePlateSchemaEngine.isCloseMatch("5ABCDE", "SABCDE"))
+        
+        // (Z, 2) confusion
+        XCTAssertTrue(LicensePlateSchemaEngine.isCloseMatch("7XYZ82", "7XYZ8Z"))
+        
+        // (G, 6) confusion
+        XCTAssertTrue(LicensePlateSchemaEngine.isCloseMatch("7XYG89", "7XY689"))
+        
+        // Evaluate close match with expected plate
+        let matchResult = LicensePlateSchemaEngine.evaluate(candidates: ["7XYZ8S"], expectedPlate: "7XYZ85")
+        if case .exactMatch(let plate) = matchResult.status {
+            XCTAssertEqual(plate, "7XYZ8S")
+        } else {
+            XCTFail("Expected exactMatch status via optical confusion match")
+        }
+    }
+    
+    func testRegionalTaxiRegexPrecision() {
+        // Valid commercial taxi plates
+        XCTAssertEqual(LicensePlateSchemaEngine.checkRegionalTaxiSyntax(plate: "M1234"), "VIC / AU Taxi")
+        XCTAssertEqual(LicensePlateSchemaEngine.checkRegionalTaxiSyntax(plate: "T12345"), "NSW / AU Taxi")
+        XCTAssertEqual(LicensePlateSchemaEngine.checkRegionalTaxiSyntax(plate: "TC1234"), "NSW / AU Taxi")
+        XCTAssertEqual(LicensePlateSchemaEngine.checkRegionalTaxiSyntax(plate: "T123456C"), "NYC TLC Commercial")
+        
+        // Private vehicle plates that must NOT match commercial taxi
+        XCTAssertNil(LicensePlateSchemaEngine.checkRegionalTaxiSyntax(plate: "MAX123"))
+        XCTAssertNil(LicensePlateSchemaEngine.checkRegionalTaxiSyntax(plate: "MEL999"))
+        XCTAssertNil(LicensePlateSchemaEngine.checkRegionalTaxiSyntax(plate: "TOY123"))
     }
 }

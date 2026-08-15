@@ -365,6 +365,37 @@ class AppViewModel {
         }
     }
     
+    func acknowledgeUnscheduledStop() {
+        showUnscheduledStopBanner = false
+        locationManager.acknowledgeUnscheduledStop()
+        
+        if let endTime = self.tripEndTime {
+            let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+            LiveActivityManager.shared.updateActivity(
+                status: .onRoute,
+                tripEndDate: endTime,
+                etaDate: targetETA,
+                progressFraction: progress,
+                offRouteMeters: locationManager.currentOffRouteDistance
+            )
+        }
+    }
+    
+    func dismissInefficientRideBanner() {
+        showInefficientRideBanner = false
+        
+        if let endTime = self.tripEndTime {
+            let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+            LiveActivityManager.shared.updateActivity(
+                status: .onRoute,
+                tripEndDate: endTime,
+                etaDate: targetETA,
+                progressFraction: progress,
+                offRouteMeters: locationManager.currentOffRouteDistance
+            )
+        }
+    }
+    
     @objc private func handleAlertTapped() {
         if currentState == .active || currentState == .escalation {
             enterEscalation()

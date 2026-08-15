@@ -65,15 +65,10 @@ struct HomeMapView: View {
                 
                 Spacer()
                 
-                // Trailing controls stack (Map Compass + Locate button)
+                // Trailing controls stack (Locate button)
                 HStack {
                     Spacer()
-                    VStack(spacing: 12) {
-                        MapCompass(scope: mapScope)
-                            .mapControlVisibility(.automatic)
-                        
-                        locateButton
-                    }
+                    locateButton
                 }
                 .padding(.trailing, 16)
                 .padding(.bottom, viewModel.currentState == .active ? 8 : (selectedMapItem != nil ? 8 : 16))
@@ -941,16 +936,16 @@ struct ActiveTripTopCapsuleView: View {
                 }
                 Spacer()
                 Button(action: {
-                    withAnimation { viewModel.showUnscheduledStopBanner = false }
+                    withAnimation { viewModel.acknowledgeUnscheduledStop() }
                 }) {
                     Text("I'm Okay")
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.green)
-                        .clipShape(Capsule())
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color.green)
+                    .clipShape(Capsule())
                 }
             }
             .padding(.horizontal, 14)
@@ -975,16 +970,16 @@ struct ActiveTripTopCapsuleView: View {
                 }
                 Spacer()
                 Button(action: {
-                    withAnimation { viewModel.showInefficientRideBanner = false }
+                    withAnimation { viewModel.dismissInefficientRideBanner() }
                 }) {
                     Text("Dismiss")
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundStyle(Color.primaryText)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.cardBorder)
-                        .clipShape(Capsule())
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Color.primaryText)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.cardBorder)
+                    .clipShape(Capsule())
                 }
             }
             .padding(.horizontal, 14)
