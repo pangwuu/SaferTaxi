@@ -99,7 +99,7 @@ struct HomeMapView: View {
                 }
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
-            .mapStyle(.standard(elevation: .realistic))
+            .mapStyle(.standard(elevation: .flat))
             .mapControls {
                 MapCompass()
             }

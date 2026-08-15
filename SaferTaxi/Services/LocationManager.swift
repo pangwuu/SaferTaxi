@@ -82,10 +82,14 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         authorizationStatus != .denied && authorizationStatus != .restricted && currentLocation != nil
     }
     
+    // Energy Optimization Tracking
+    private var lastEfficiencyEvaluationTime: Date = .distantPast
+    private var stationaryCheckTimer: Timer?
+    
     override init() {
         super.init()
         locationManager.delegate = self
-        locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        configureForIdle()
         locationManager.allowsBackgroundLocationUpdates = true
         locationManager.showsBackgroundLocationIndicator = true
         locationManager.pausesLocationUpdatesAutomatically = false
@@ -97,6 +101,42 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             name: UIApplication.willEnterForegroundNotification,
             object: nil
         )
+    }
+    
+    // MARK: - Adaptive Location Modes
+    
+    func configureForActiveTrip() {
+        locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        locationManager.distanceFilter = 8.0
+        locationManager.activityType = .automotiveNavigation
+        startStationaryMonitoringTimer()
+    }
+    
+    func configureForIdle() {
+        locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        locationManager.distanceFilter = 50.0
+        locationManager.activityType = .other
+        stopStationaryMonitoringTimer()
+    }
+    
+    private func startStationaryMonitoringTimer() {
+        stopStationaryMonitoringTimer()
+        stationaryCheckTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+            self?.checkStationaryTimeout()
+        }
+    }
+    
+    private func stopStationaryMonitoringTimer() {
+        stationaryCheckTimer?.invalidate()
+        stationaryCheckTimer = nil
+    }
+    
+    private func checkStationaryTimeout() {
+        guard let startTime = stationaryStartTime, !isUnscheduledStopDetected else { return }
+        if (Date().timeIntervalSince(startTime) * simulationSpeedMultiplier) >= 180 {
+            isUnscheduledStopDetected = true
+            NotificationCenter.default.post(name: .unscheduledStopDetected, object: nil)
+        }
     }
     
     @objc func refreshAuthorizationStatus() {
@@ -129,6 +169,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     func stopUpdatingLocation() {
         locationManager.stopUpdatingLocation()
         resetTripState()
+        configureForIdle()
     }
     
     func resetTripState() {
@@ -152,9 +193,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         initialExpectedTravelTime = nil
         initialETA = nil
         lastRecalculationTime = Date.distantPast
+        lastEfficiencyEvaluationTime = Date.distantPast
         originalRoute = nil
         originalPolyline = nil
         isGPXSimulationActive = false
+        stopStationaryMonitoringTimer()
     }
     
     var isGPXSimulationActive: Bool = false
@@ -186,12 +229,14 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 }
             }
             
-            // Accumulate actual driving distance & polyline
+            // Accumulate actual driving distance & polyline (filter small jitter < 8m from polyline to save GPU vertices)
             if let last = lastLocationForDistance {
                 let delta = location.distance(from: last)
                 if delta > 1 && delta < 600 {
                     cumulativeDistanceTraveled += delta
-                    currentGPSPolyline.append(location.coordinate)
+                    if delta >= 8.0 || currentGPSPolyline.isEmpty {
+                        currentGPSPolyline.append(location.coordinate)
+                    }
                 }
             } else {
                 currentGPSPolyline.append(location.coordinate)
@@ -216,10 +261,17 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 initialRouteDistMeters: initialRouteDistance
             )
             
-            // Evaluate Core ML & Heuristic Efficiency
-            if initialRouteDistance > 100, let startTime = tripStartTime {
+            // Evaluate Core ML & Heuristic Efficiency (throttled to every 10 seconds or on GPX simulation)
+            let shouldEvaluateEfficiency = isGPXSimulationActive || Date().timeIntervalSince(lastEfficiencyEvaluationTime) >= 10.0
+            if initialRouteDistance > 100, let startTime = tripStartTime, shouldEvaluateEfficiency {
+                lastEfficiencyEvaluationTime = Date()
                 let elapsedTime = Date().timeIntervalSince(startTime) * simulationSpeedMultiplier
                 let initialTime = initialExpectedTravelTime ?? currentRoute?.expectedTravelTime ?? 600
+                
+                let isTrafficDelayed: Bool = {
+                    guard let cur = currentETA, let initETA = initialETA else { return false }
+                    return cur.timeIntervalSince(initETA) >= etaDelayThreshold
+                }()
                 
                 let eval = RideEfficiencyDetector.evaluate(
                     currentPolyline: currentGPSPolyline,
@@ -227,7 +279,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     initialRouteDistanceMeters: initialRouteDistance,
                     elapsedTimeSeconds: elapsedTime,
                     initialTravelTimeSeconds: initialTime,
-                    isTrafficDelayed: false,
+                    isTrafficDelayed: isTrafficDelayed,
                     currentOffRouteDistanceMeters: currentOffRouteDistance
                 )
                 
@@ -277,12 +329,8 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             if speedKmh < 5.0 && distToDest > 200 {
                 if stationaryStartTime == nil {
                     stationaryStartTime = Date()
-                } else if let startTime = stationaryStartTime, (Date().timeIntervalSince(startTime) * simulationSpeedMultiplier) >= 180 {
-                    if !isUnscheduledStopDetected {
-                        isUnscheduledStopDetected = true
-                        NotificationCenter.default.post(name: .unscheduledStopDetected, object: nil)
-                    }
                 }
+                checkStationaryTimeout()
             } else {
                 stationaryStartTime = nil
                 isUnscheduledStopDetected = false

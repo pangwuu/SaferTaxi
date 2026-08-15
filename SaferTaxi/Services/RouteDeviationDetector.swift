@@ -9,15 +9,47 @@ enum RouteDeviationDetector {
         guard pointCount >= 2 else { return 0 }
         
         let targetPoint = MKMapPoint(coordinate)
-        var minDistanceMapPoints = Double.greatestFiniteMagnitude
-        
         let pointsPointer = polyline.points()
+        
+        // Spatial Windowing Optimization:
+        // Filter polyline segments whose bounding box is within ~3.5km (MKMapPoints) of targetPoint
+        let searchWindowMapPoints = 35000.0
+        let minX = targetPoint.x - searchWindowMapPoints
+        let maxX = targetPoint.x + searchWindowMapPoints
+        let minY = targetPoint.y - searchWindowMapPoints
+        let maxY = targetPoint.y + searchWindowMapPoints
+        
+        var minDistanceMapPoints = Double.greatestFiniteMagnitude
+        var checkedSegments = 0
+        
         for i in 0..<(pointCount - 1) {
             let p1 = pointsPointer[i]
             let p2 = pointsPointer[i + 1]
+            
+            // Fast bounding box reject
+            let segMinX = min(p1.x, p2.x)
+            let segMaxX = max(p1.x, p2.x)
+            let segMinY = min(p1.y, p2.y)
+            let segMaxY = max(p1.y, p2.y)
+            
+            if segMaxX < minX || segMinX > maxX || segMaxY < minY || segMinY > maxY {
+                continue
+            }
+            
+            checkedSegments += 1
             let dist = distanceToSegment(p: targetPoint, a: p1, b: p2)
             if dist < minDistanceMapPoints {
                 minDistanceMapPoints = dist
+            }
+        }
+        
+        // Fallback: If no segments were inside 3.5km window (e.g. far off route), check all segments
+        if checkedSegments == 0 {
+            for i in 0..<(pointCount - 1) {
+                let dist = distanceToSegment(p: targetPoint, a: pointsPointer[i], b: pointsPointer[i + 1])
+                if dist < minDistanceMapPoints {
+                    minDistanceMapPoints = dist
+                }
             }
         }
         

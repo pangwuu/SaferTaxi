@@ -510,6 +510,7 @@ class AppViewModel {
         
         self.isDashboardMinimized = false
         self.currentState = .active
+        locationManager.configureForActiveTrip()
         locationManager.startUpdatingLocation()
         
         // Schedule future notification proactively
