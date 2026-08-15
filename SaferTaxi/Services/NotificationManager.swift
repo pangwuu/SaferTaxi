@@ -106,7 +106,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     
     func scheduleRouteDeviationNotification() {
         let content = UNMutableNotificationContent()
-        content.title = "⚠️ Route Deviation Detected"
+        content.title = "Route Deviation Detected"
         content.body = "Off planned route. Open app to confirm you're safe (SOS in 30s)."
         content.sound = UNNotificationSound.default
         
@@ -118,7 +118,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     
     func scheduleEmergencySOSNotification() {
         let content = UNMutableNotificationContent()
-        content.title = "🚨 EMERGENCY SOS ENGAGED"
+        content.title = "EMERGENCY SOS ENGAGED"
         content.body = "Emergency SOS active. Live GPS location shared with emergency contacts."
         content.sound = UNNotificationSound.default
         
@@ -130,7 +130,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     
     func scheduleInefficientRideNotification(details: String) {
         let content = UNMutableNotificationContent()
-        content.title = "⚠️ Long Detour Detected"
+        content.title = "Long Detour Detected"
         content.body = details.isEmpty ? "Possible detour detected (+30% longer than expected)." : details
         content.sound = UNNotificationSound.default
         

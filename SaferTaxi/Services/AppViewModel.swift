@@ -34,6 +34,8 @@ class AppViewModel {
     
     // Escalation State
     var escalationGraceRemaining: Int = 15
+    private var preSOSRemainingTime: TimeInterval?
+    private var preSOSTripEndTime: Date?
     
     // Looping system sound timer
     private var alarmLoopTimer: Timer?
@@ -655,6 +657,8 @@ class AppViewModel {
     }
     
     func manualSOS() {
+        self.preSOSRemainingTime = self.remainingTime
+        self.preSOSTripEndTime = self.tripEndTime
         stopTripTimer()
         stopGraceTimer()
         stopAlarmSound()
@@ -865,8 +869,30 @@ class AppViewModel {
         StrobeManager.shared.toggleStrobe()
     }
     
-    func disarmSOS() {
-        disarmSOSAndEndTrip()
+    func disarmSOSToPreviousState() {
+        SirenManager.shared.stopSiren()
+        StrobeManager.shared.stopStrobe()
+        
+        let restoredRemaining = max(10, self.preSOSRemainingTime ?? 300)
+        let restoredEndTime = self.preSOSTripEndTime ?? Date().addingTimeInterval(restoredRemaining)
+        
+        self.remainingTime = restoredRemaining
+        self.tripEndTime = restoredEndTime
+        self.currentState = .active
+        
+        self.preSOSRemainingTime = nil
+        self.preSOSTripEndTime = nil
+        
+        let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+        LiveActivityManager.shared.updateActivity(
+            status: .onRoute,
+            tripEndDate: restoredEndTime,
+            etaDate: self.targetETA,
+            progressFraction: progress,
+            offRouteMeters: self.locationManager.currentOffRouteDistance
+        )
+        
+        startTripTimer()
     }
     
     func disarmSOSAndResumeTrip(additionalMinutes: Int = 15) {
@@ -874,9 +900,22 @@ class AppViewModel {
         StrobeManager.shared.stopStrobe()
         
         let extensionSeconds = TimeInterval(additionalMinutes * 60)
+        let newEndTime = Date().addingTimeInterval(extensionSeconds)
         self.remainingTime = extensionSeconds
-        self.tripEndTime = Date().addingTimeInterval(extensionSeconds)
+        self.tripEndTime = newEndTime
         self.currentState = .active
+        
+        self.preSOSRemainingTime = nil
+        self.preSOSTripEndTime = nil
+        
+        let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+        LiveActivityManager.shared.updateActivity(
+            status: .onRoute,
+            tripEndDate: newEndTime,
+            etaDate: self.targetETA,
+            progressFraction: progress,
+            offRouteMeters: self.locationManager.currentOffRouteDistance
+        )
         
         startTripTimer()
     }

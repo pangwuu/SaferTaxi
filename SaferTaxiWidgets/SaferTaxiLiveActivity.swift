@@ -12,12 +12,12 @@ struct SaferTaxiLiveActivity: Widget {
             DynamicIsland {
                 // Expanded Leading
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         Image(systemName: statusIconName(context.state.status))
                             .foregroundStyle(statusColor(context.state.status))
                             .font(.title3)
                         
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(context.attributes.destinationName)
                                 .font(.headline)
                                 .fontWeight(.bold)
@@ -27,21 +27,22 @@ struct SaferTaxiLiveActivity: Widget {
                             statusDescription(context.state)
                         }
                     }
-                    .padding(.leading, 4)
+                    .padding(.leading, 6)
                 }
                 
                 // Expanded Trailing
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 1) {
+                    VStack(alignment: .trailing, spacing: 2) {
                         Text(timerInterval: Date()...context.state.tripEndDate, countsDown: true)
-                            .font(.system(size: 18, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(statusColor(context.state.status))
                         
-                        Text("SAFETY TIMER")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.gray)
+                        Text("REMAINING")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.secondary)
                     }
-                    .padding(.trailing, 4)
+                    .padding(.trailing, 6)
                 }
                 
                 // Expanded Bottom
@@ -129,15 +130,15 @@ struct LockScreenLiveActivityView: View {
     let context: ActivityViewContext<SaferTaxiActivityAttributes>
     
     var body: some View {
-        VStack(spacing: 10) {
-            // Header: Destination & Countdown
-            HStack(alignment: .top) {
-                HStack(spacing: 8) {
+        VStack(spacing: 12) {
+            // Header: Destination (Leading) & Countdown (Trailing)
+            HStack(alignment: .center) {
+                HStack(spacing: 10) {
                     Image(systemName: statusIconName(context.state.status))
                         .foregroundStyle(statusColor(context.state.status))
                         .font(.title2)
                     
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(context.attributes.destinationName)
                             .font(.headline)
                             .fontWeight(.bold)
@@ -152,12 +153,13 @@ struct LockScreenLiveActivityView: View {
                 
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(timerInterval: Date()...context.state.tripEndDate, countsDown: true)
-                        .font(.system(size: 20, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(statusColor(context.state.status))
                     
                     Text("REMAINING")
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(.secondary)
                 }
             }
             
@@ -172,7 +174,7 @@ struct LockScreenLiveActivityView: View {
                         Image(systemName: "plus.circle.fill")
                         Text("+5 min")
                     }
-                    .font(.caption)
+                    .font(.subheadline)
                     .fontWeight(.bold)
                     .foregroundStyle(.cyan)
                     .frame(maxWidth: .infinity)
@@ -187,7 +189,7 @@ struct LockScreenLiveActivityView: View {
                             Image(systemName: "checkmark.shield.fill")
                             Text("I'm Okay")
                         }
-                        .font(.caption)
+                        .font(.subheadline)
                         .fontWeight(.bold)
                         .foregroundStyle(.black)
                         .frame(maxWidth: .infinity)
@@ -202,7 +204,7 @@ struct LockScreenLiveActivityView: View {
                         Image(systemName: "exclamationmark.shield.fill")
                         Text("SOS")
                     }
-                    .font(.caption)
+                    .font(.subheadline)
                     .fontWeight(.bold)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -254,41 +256,69 @@ private func statusDescription(_ state: SaferTaxiActivityAttributes.ContentState
     switch state.status {
     case .onRoute:
         HStack(spacing: 4) {
-            Text("🟢 On Route")
+            Image(systemName: "circle.fill")
+                .font(.system(size: 6))
+                .foregroundStyle(.green)
+            Text("On Route")
                 .font(.caption2)
                 .fontWeight(.semibold)
                 .foregroundStyle(.green)
             if let eta = state.etaDate {
                 Text("· ETA \(formattedTime(eta))")
                     .font(.caption2)
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(.secondary)
             }
         }
     case .deviation:
-        Text("🚨 Off Route (+\(Int(state.offRouteMeters))m) · SOS in \(state.deviationRemainingSeconds)s")
-            .font(.caption2)
-            .fontWeight(.bold)
-            .foregroundStyle(.red)
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(.red)
+            Text("Off Route (+\(Int(state.offRouteMeters))m) · SOS in \(state.deviationRemainingSeconds)s")
+                .font(.caption2)
+                .fontWeight(.bold)
+                .foregroundStyle(.red)
+        }
     case .unscheduledStop:
-        Text("⚠️ Unscheduled Stop Detected")
-            .font(.caption2)
-            .fontWeight(.semibold)
-            .foregroundStyle(.orange)
+        HStack(spacing: 4) {
+            Image(systemName: "pause.circle.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(.orange)
+            Text("Unscheduled Stop Detected")
+                .font(.caption2)
+                .fontWeight(.semibold)
+                .foregroundStyle(.orange)
+        }
     case .inefficientRoute:
-        Text("⚠️ Detour Route Flagged")
-            .font(.caption2)
-            .fontWeight(.semibold)
-            .foregroundStyle(.yellow)
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(.yellow)
+            Text("Detour Route Flagged")
+                .font(.caption2)
+                .fontWeight(.semibold)
+                .foregroundStyle(.yellow)
+        }
     case .arrived:
-        Text("✅ Arrived at Destination")
-            .font(.caption2)
-            .fontWeight(.bold)
-            .foregroundStyle(.green)
+        HStack(spacing: 4) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(.green)
+            Text("Arrived at Destination")
+                .font(.caption2)
+                .fontWeight(.bold)
+                .foregroundStyle(.green)
+        }
     case .escalation, .sos:
-        Text("🚨 EMERGENCY SOS ACTIVE")
-            .font(.caption2)
-            .fontWeight(.black)
-            .foregroundStyle(.red)
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.shield.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(.red)
+            Text("EMERGENCY SOS ACTIVE")
+                .font(.caption2)
+                .fontWeight(.black)
+                .foregroundStyle(.red)
+        }
     }
 }
 

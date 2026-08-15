@@ -269,6 +269,12 @@ struct SOSView: View {
             isPresented: $showDisarmOptions,
             titleVisibility: .visible
         ) {
+            Button("Cancel & Return to Trip (Accidental Tap)") {
+                withAnimation {
+                    viewModel.disarmSOSToPreviousState()
+                }
+            }
+            
             Button("Resume Trip Monitoring (+15 Min)") {
                 withAnimation {
                     viewModel.disarmSOSAndResumeTrip(additionalMinutes: 15)
@@ -281,7 +287,7 @@ struct SOSView: View {
                 }
             }
             
-            Button("Cancel", role: .cancel) { }
+            Button("Dismiss", role: .cancel) { }
         } message: {
             Text("You are marking yourself safe. Choose whether to resume ride tracking or end your trip.")
         }
