@@ -21,6 +21,7 @@
 		490551961BD1AEBB0D67A71A /* PermissionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB214324F8193CA463BA032 /* PermissionsView.swift */; };
 		4A6A14427B717CB97473B59D /* SaferTaxiWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F268187D4E2B5CDCFD17028A /* SaferTaxiWidgetBundle.swift */; };
 		4E2655BAA933D4FC4AC18398 /* DocumentPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1D6540939EE81278636106 /* DocumentPickerView.swift */; };
+		570975781DC5824725C5CDCE /* SaferTaxiWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DE6A8BB911CFA8C17B267255 /* SaferTaxiWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5E015A556CD540036F3A170E /* FavoriteDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8790C832AE6678146FD55185 /* FavoriteDestination.swift */; };
 		5E96AC2F81F80AF1CE54B1F8 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50077252C9BDD34F01E42864 /* RootView.swift */; };
 		60634FAFD108C1ACC7889F56 /* LicensePlateScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020300133B7237FED7112EF7 /* LicensePlateScannerView.swift */; };
@@ -75,7 +76,28 @@
 			remoteGlobalIDString = 0C622BF3ADEBC506F2D9D39E;
 			remoteInfo = SaferTaxi;
 		};
+		B1C89E550E19B75F2AFFA517 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7B60C0FA4FEDD4CD253DF911 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 21805AE9D01EE8FB3A9558D0;
+			remoteInfo = SaferTaxiWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		79BA85D90716C381BC99A662 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				570975781DC5824725C5CDCE /* SaferTaxiWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		020300133B7237FED7112EF7 /* LicensePlateScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicensePlateScannerView.swift; sourceTree = "<group>"; };
@@ -353,10 +375,12 @@
 			buildConfigurationList = 029D27107A4E869954D62E6C /* Build configuration list for PBXNativeTarget "SaferTaxi" */;
 			buildPhases = (
 				A1B6A5AE9487E9063311366F /* Sources */,
+				79BA85D90716C381BC99A662 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				564516912A660C49DD36C9FD /* PBXTargetDependency */,
 			);
 			name = SaferTaxi;
 			packageProductDependencies = (
@@ -550,6 +574,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		564516912A660C49DD36C9FD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 21805AE9D01EE8FB3A9558D0 /* SaferTaxiWidgets */;
+			targetProxy = B1C89E550E19B75F2AFFA517 /* PBXContainerItemProxy */;
+		};
 		B161333C015BAB7F62478957 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 0C622BF3ADEBC506F2D9D39E /* SaferTaxi */;
@@ -587,8 +616,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier = "com.apple.widgetkit-extension";
+				INFOPLIST_FILE = SaferTaxiWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -825,8 +853,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier = "com.apple.widgetkit-extension";
+				INFOPLIST_FILE = SaferTaxiWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

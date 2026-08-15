@@ -16,6 +16,7 @@ struct HomeMapView: View {
     @FocusState private var isSearchFocused: Bool
     
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
+    @Namespace private var mapScope
     
     /// The currently displayed route based on toll-free toggle
     private var displayedRoute: MKRoute? {
@@ -28,40 +29,21 @@ struct HomeMapView: View {
         return viewModel.locationManager.currentRoute
     }
     
-    private var corridorColor: Color {
-        let dist = viewModel.locationManager.currentOffRouteDistance
-        if viewModel.showRouteDeviationAlert || dist >= 1000 {
-            return .red
-        } else if dist >= 500 {
-            return .orange
-        } else {
-            return .cyan
-        }
-    }
-    
-    private var drivenPathColor: Color {
-        if viewModel.locationManager.currentOffRouteDistance >= 500 {
-            return corridorColor
-        } else {
-            return Color(red: 0.0, green: 0.48, blue: 1.0)
-        }
-    }
-    
     var body: some View {
         ZStack {
             // MARK: - Isolated Map Canvas Layer (Unlinked from 1Hz timer updates)
             HomeMapCanvasView(
                 position: $position,
                 selectedMapItem: $selectedMapItem,
+                scope: mapScope,
+                locationManager: viewModel.locationManager,
+                searchService: searchService,
                 destinationCoordinate: viewModel.destinationCoordinate,
                 destinationName: viewModel.destinationName,
                 isActive: viewModel.currentState == .active,
                 showRouteCorridor: viewModel.settings.showRouteCorridorAndHistory,
-                routeHistory: viewModel.locationManager.routeHistory,
+                showRouteDeviationAlert: viewModel.showRouteDeviationAlert,
                 displayedRoute: displayedRoute,
-                gpsPolyline: viewModel.locationManager.currentGPSPolyline,
-                corridorColor: corridorColor,
-                drivenPathColor: drivenPathColor,
                 onMapTapped: {
                     isSearchFocused = false
                     dismissKeyboard()
@@ -83,10 +65,15 @@ struct HomeMapView: View {
                 
                 Spacer()
                 
-                // Bottom-right locate button
+                // Trailing controls stack (Map Compass + Locate button)
                 HStack {
                     Spacer()
-                    locateButton
+                    VStack(spacing: 12) {
+                        MapCompass(scope: mapScope)
+                            .mapControlVisibility(.automatic)
+                        
+                        locateButton
+                    }
                 }
                 .padding(.trailing, 16)
                 .padding(.bottom, viewModel.currentState == .active ? 8 : (selectedMapItem != nil ? 8 : 16))
@@ -137,15 +124,6 @@ struct HomeMapView: View {
             Button("OK", role: .cancel) { }
         } message: {
             Text(alertMessage)
-        }
-        .onAppear {
-            let center = viewModel.locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
-            searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
-        }
-        .onChange(of: viewModel.locationManager.currentLocation?.coordinate.latitude) { _, _ in
-            if let center = viewModel.locationManager.currentLocation?.coordinate {
-                searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
-            }
         }
         .onChange(of: isSearchFocused) { _, newValue in
             if newValue && viewModel.currentState != .active {
@@ -778,24 +756,44 @@ struct HomeMapView: View {
     }
 
 // MARK: - Isolated Map Canvas View
-// Decoupled from 1Hz timer mutations in AppViewModel to prevent polyline flickering & GPU re-tessellation
+// Owns ALL GPS-frequency observation to prevent parent re-evaluation cascades
 
 struct HomeMapCanvasView: View {
     @Binding var position: MapCameraPosition
     @Binding var selectedMapItem: MKMapItem?
+    var scope: Namespace.ID
+    var locationManager: LocationManager
+    var searchService: LocationSearchService
     let destinationCoordinate: CLLocationCoordinate2D?
     let destinationName: String
     let isActive: Bool
     let showRouteCorridor: Bool
-    let routeHistory: [MKRoute]
+    let showRouteDeviationAlert: Bool
     let displayedRoute: MKRoute?
-    let gpsPolyline: [CLLocationCoordinate2D]
-    let corridorColor: Color
-    let drivenPathColor: Color
     let onMapTapped: () -> Void
     
+    // Computed internally from locationManager — NOT in HomeMapView.body
+    private var corridorColor: Color {
+        let dist = locationManager.currentOffRouteDistance
+        if showRouteDeviationAlert || dist >= 1000 {
+            return .red
+        } else if dist >= 500 {
+            return .orange
+        } else {
+            return .cyan
+        }
+    }
+    
+    private var drivenPathColor: Color {
+        if locationManager.currentOffRouteDistance >= 500 {
+            return corridorColor
+        } else {
+            return Color(red: 0.0, green: 0.48, blue: 1.0)
+        }
+    }
+    
     var body: some View {
-        Map(position: $position, selection: $selectedMapItem) {
+        Map(position: $position, selection: $selectedMapItem, scope: scope) {
             UserAnnotation()
             
             if let selectedMapItem {
@@ -808,8 +806,8 @@ struct HomeMapCanvasView: View {
             
             if showRouteCorridor {
                 // Draw historical routes as progressively fainter dashed gray polylines
-                ForEach(Array(routeHistory.enumerated()), id: \.offset) { index, oldRoute in
-                    let total = routeHistory.count
+                ForEach(Array(locationManager.routeHistory.enumerated()), id: \.offset) { index, oldRoute in
+                    let total = locationManager.routeHistory.count
                     let opacity = max(0.12, 0.45 - Double(total - 1 - index) * 0.1)
                     MapPolyline(oldRoute)
                         .stroke(Color.gray.opacity(opacity), style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
@@ -835,8 +833,8 @@ struct HomeMapCanvasView: View {
             }
             
             // Actual driven path (Vivid Royal Blue behind user; Orange/Red if deviating)
-            if isActive && gpsPolyline.count >= 2 {
-                MapPolyline(coordinates: gpsPolyline)
+            if isActive && locationManager.currentGPSPolyline.count >= 2 {
+                MapPolyline(coordinates: locationManager.currentGPSPolyline)
                     .stroke(
                         drivenPathColor,
                         style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round)
@@ -845,11 +843,17 @@ struct HomeMapCanvasView: View {
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .mapStyle(.standard(elevation: .flat))
-        .mapControls {
-            MapCompass()
-        }
         .onTapGesture {
             onMapTapped()
+        }
+        .onAppear {
+            let center = locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
+            searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
+        }
+        .onChange(of: locationManager.currentLocation?.coordinate.latitude) { _, _ in
+            if let center = locationManager.currentLocation?.coordinate {
+                searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
+            }
         }
     }
 }

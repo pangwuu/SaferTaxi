@@ -10,6 +10,8 @@ targets:
     platform: iOS
     sources:
       - path: SaferTaxi
+    dependencies:
+      - target: SaferTaxiWidgets
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.johnnywu.SaferTaxi
       DEVELOPMENT_TEAM: "6ZSG9RU5VN"
@@ -30,19 +32,28 @@ targets:
         NSSupportsLiveActivities: YES
         UILaunchScreen: {}
         CFBundleDisplayName: "SaferTaxi"
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - safertaxi
+            CFBundleURLName: "com.johnnywu.SaferTaxi"
 
   SaferTaxiWidgets:
     type: app-extension
     platform: iOS
     sources:
       - path: SaferTaxiWidgets
+        excludes:
+          - Info.plist
       - path: SaferTaxi/Models/SaferTaxiActivityAttributes.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.johnnywu.SaferTaxi.SaferTaxiWidgets
       DEVELOPMENT_TEAM: "6ZSG9RU5VN"
       CODE_SIGN_STYLE: Automatic
-      GENERATE_INFOPLIST_FILE: YES
-      INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    info:
+      path: SaferTaxiWidgets/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: ActivityKit.framework
