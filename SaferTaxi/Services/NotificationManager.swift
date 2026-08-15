@@ -9,6 +9,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         super.init()
         UNUserNotificationCenter.current().delegate = self
         checkStatus()
+        cancelAllAlerts()
     }
     
     func checkStatus() {
@@ -55,6 +56,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     
     func cancelAllAlerts() {
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
     
     func scheduleETAPushNotification(newETA: Date) {

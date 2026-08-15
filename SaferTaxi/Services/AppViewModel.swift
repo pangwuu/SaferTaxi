@@ -121,6 +121,7 @@ class AppViewModel {
         
         if hasCompleted || hasContacts {
             currentState = .idle
+            performTripCleanup()
         } else {
             currentState = .onboarding
         }
