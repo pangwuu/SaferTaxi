@@ -39,6 +39,19 @@ struct HomeMapView: View {
         }
     }
     
+    private var corridorPolygonCoordinates: [CLLocationCoordinate2D] {
+        guard let route = displayedRoute else { return [] }
+        return generateCorridorPolygon(for: route, bufferMeters: viewModel.settings.routeCorridorBufferMeters)
+    }
+    
+    private var drivenPathColor: Color {
+        if viewModel.locationManager.currentOffRouteDistance >= 500 {
+            return corridorColor
+        } else {
+            return Color(red: 0.0, green: 0.48, blue: 1.0)
+        }
+    }
+    
     var body: some View {
         ZStack {
             // MARK: - Map Layer
@@ -62,23 +75,24 @@ struct HomeMapView: View {
                             .stroke(Color.gray.opacity(opacity), style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
                     }
                     
-                    // Draw dynamic safety corridor along the active route
-                    if let route = displayedRoute {
-                        MapPolyline(route)
-                            .stroke(corridorColor.opacity(0.22), lineWidth: 32)
+                    // Draw true geographically-scaled safety corridor polygon along the active route
+                    if !corridorPolygonCoordinates.isEmpty {
+                        MapPolygon(coordinates: corridorPolygonCoordinates)
+                            .foregroundStyle(corridorColor.opacity(0.16))
+                            .stroke(corridorColor.opacity(0.45), lineWidth: 1.5)
                     }
                 }
                 
-                // Primary active baseline route line (Cyan)
+                // Primary planned route line ahead (Lighter translucent cyan)
                 if let route = displayedRoute {
                     MapPolyline(route)
-                        .stroke(Color.cyan, lineWidth: 5)
+                        .stroke(Color.cyan.opacity(0.45), lineWidth: 5)
                 }
                 
-                // Actual driven path (turns orange/red if deviating)
+                // Actual driven path (Vivid Royal Blue behind user; Orange/Red if deviating)
                 if viewModel.currentState == .active && viewModel.locationManager.currentGPSPolyline.count >= 2 {
                     MapPolyline(coordinates: viewModel.locationManager.currentGPSPolyline)
-                        .stroke(corridorColor, lineWidth: 4)
+                        .stroke(drivenPathColor, lineWidth: 5.5)
                 }
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -406,8 +420,8 @@ struct HomeMapView: View {
                 
                 // Red SOS Button
                 Button(action: { viewModel.manualSOS() }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "sos")
+                    HStack(spacing: 5) {
+                        Image(systemName: "exclamationmark.shield.fill")
                             .font(.caption)
                         Text("SOS")
                             .font(.caption)
@@ -562,29 +576,31 @@ struct HomeMapView: View {
                 }
             }
             .padding(.top, 4)
-            .padding(.bottom, 8)
+            .padding(.bottom, 24)
         }
-        .padding(.vertical, 12)
-        .background(Color.panelBackground)
-        .clipShape(
-            UnevenRoundedRectangle(
-                topLeadingRadius: 28,
-                bottomLeadingRadius: 0,
-                bottomTrailingRadius: 0,
-                topTrailingRadius: 28
-            )
+        .padding(.top, 12)
+        .background(
+            Color.panelBackground
+                .clipShape(
+                    UnevenRoundedRectangle(
+                        topLeadingRadius: 28,
+                        bottomLeadingRadius: 0,
+                        bottomTrailingRadius: 0,
+                        topTrailingRadius: 28
+                    )
+                )
+                .overlay(
+                    UnevenRoundedRectangle(
+                        topLeadingRadius: 28,
+                        bottomLeadingRadius: 0,
+                        bottomTrailingRadius: 0,
+                        topTrailingRadius: 28
+                    )
+                    .stroke(Color.cardBorder, lineWidth: 1)
+                )
+                .shadow(color: Color.panelShadow, radius: 16, x: 0, y: -4)
+                .ignoresSafeArea(edges: .bottom)
         )
-        .overlay(
-            UnevenRoundedRectangle(
-                topLeadingRadius: 28,
-                bottomLeadingRadius: 0,
-                bottomTrailingRadius: 0,
-                topTrailingRadius: 28
-            )
-            .stroke(Color.cardBorder, lineWidth: 1)
-        )
-        .shadow(color: Color.panelShadow, radius: 16, x: 0, y: -4)
-        .ignoresSafeArea(edges: .bottom)
     }
     
     // MARK: - Top Panel
@@ -1207,6 +1223,68 @@ struct HomeMapView: View {
             let formatter = DateFormatter()
             formatter.timeStyle = .short
             return formatter.string(from: date)
+        }
+        
+        // MARK: - Geographically-Scaled Corridor Polygon
+        
+        private func generateCorridorPolygon(for route: MKRoute, bufferMeters: Double) -> [CLLocationCoordinate2D] {
+            let pointCount = route.polyline.pointCount
+            guard pointCount >= 2 else { return [] }
+            
+            var rawCoords = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: pointCount)
+            route.polyline.getCoordinates(&rawCoords, range: NSRange(location: 0, length: pointCount))
+            
+            let maxSamples = 60
+            let step = max(1, rawCoords.count / maxSamples)
+            var sampled: [CLLocationCoordinate2D] = []
+            for i in stride(from: 0, to: rawCoords.count, by: step) {
+                sampled.append(rawCoords[i])
+            }
+            if let last = rawCoords.last, sampled.last?.latitude != last.latitude || sampled.last?.longitude != last.longitude {
+                sampled.append(last)
+            }
+            
+            guard sampled.count >= 2 else { return [] }
+            
+            var leftPoints: [CLLocationCoordinate2D] = []
+            var rightPoints: [CLLocationCoordinate2D] = []
+            let latDegToM = 111139.0
+            
+            for i in 0..<sampled.count {
+                let coord = sampled[i]
+                let lonDegToM = 111139.0 * cos(coord.latitude * .pi / 180.0)
+                
+                let dlat: Double
+                let dlon: Double
+                if i == 0 {
+                    dlat = sampled[1].latitude - coord.latitude
+                    dlon = sampled[1].longitude - coord.longitude
+                } else if i == sampled.count - 1 {
+                    dlat = coord.latitude - sampled[i - 1].latitude
+                    dlon = coord.longitude - sampled[i - 1].longitude
+                } else {
+                    dlat = sampled[i + 1].latitude - sampled[i - 1].latitude
+                    dlon = sampled[i + 1].longitude - sampled[i - 1].longitude
+                }
+                
+                let dxM = dlon * lonDegToM
+                let dyM = dlat * latDegToM
+                let len = hypot(dxM, dyM)
+                guard len > 1e-6 else { continue }
+                
+                let nx = -dyM / len
+                let ny = dyM / len
+                
+                let leftLat = coord.latitude + (ny * bufferMeters) / latDegToM
+                let leftLon = coord.longitude + (nx * bufferMeters) / lonDegToM
+                leftPoints.append(CLLocationCoordinate2D(latitude: leftLat, longitude: leftLon))
+                
+                let rightLat = coord.latitude - (ny * bufferMeters) / latDegToM
+                let rightLon = coord.longitude - (nx * bufferMeters) / lonDegToM
+                rightPoints.append(CLLocationCoordinate2D(latitude: rightLat, longitude: rightLon))
+            }
+            
+            return leftPoints + rightPoints.reversed()
         }
     }
     

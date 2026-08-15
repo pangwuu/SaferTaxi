@@ -129,13 +129,6 @@ struct TimeExtensionSheet: View {
             }
             .padding(.horizontal, 20)
             .background(Color(uiColor: .systemGroupedBackground))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                }
-            }
         }
     }
 }

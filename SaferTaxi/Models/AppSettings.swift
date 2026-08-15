@@ -20,4 +20,5 @@ struct AppSettings: Codable, Hashable {
     var safetyBufferMinutes: Int = 5
     var etaDelayThresholdSeconds: Int = 60 // Default to 1 minute
     var showRouteCorridorAndHistory: Bool = true
+    var routeCorridorBufferMeters: Double = 500.0
 }
