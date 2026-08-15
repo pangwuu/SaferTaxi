@@ -1,11 +1,15 @@
 import Foundation
 import AVFoundation
+import AudioToolbox
+import Observation
 
-class SirenManager: ObservableObject {
+@Observable
+class SirenManager {
     static let shared = SirenManager()
     
     private var audioPlayer: AVAudioPlayer?
-    @Published var isPlaying: Bool = false
+    private var systemAlarmTimer: Timer?
+    var isPlaying: Bool = false
     
     private init() {}
     
@@ -17,38 +21,36 @@ class SirenManager: ObservableObject {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers])
             try AVAudioSession.sharedInstance().setActive(true)
             
-            // Generate synthetic high-decibel distress siren tone if no audio file present
             if let soundURL = Bundle.main.url(forResource: "siren", withExtension: "wav") {
                 audioPlayer = try AVAudioPlayer(contentsOf: soundURL)
+                audioPlayer?.numberOfLoops = -1 // Continuous loop
+                audioPlayer?.volume = 1.0
+                audioPlayer?.play()
             } else {
-                // System sound fallback audio
-                let systemSoundURL = URL(fileURLWithPath: "/System/Library/Audio/UISounds/alarm.caf")
-                if FileManager.default.fileExists(atPath: systemSoundURL.path) {
-                    audioPlayer = try AVAudioPlayer(contentsOf: systemSoundURL)
+                // High-visibility fallback using AudioServices alert sound
+                AudioServicesPlayAlertSound(1304) // Alarm sound
+                systemAlarmTimer?.invalidate()
+                systemAlarmTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
+                    AudioServicesPlayAlertSound(1304)
                 }
             }
             
-            audioPlayer?.numberOfLoops = -1 // Continuous loop
-            audioPlayer?.volume = 1.0
-            audioPlayer?.play()
-            
             isPlaying = true
         } catch {
-            print("Notice: Siren audio player note: \(error)")
-            isPlaying = false
+            // Fallback to system alert sound on error
+            AudioServicesPlayAlertSound(1304)
+            isPlaying = true
         }
     }
     
     func stopSiren() {
         audioPlayer?.stop()
         audioPlayer = nil
+        systemAlarmTimer?.invalidate()
+        systemAlarmTimer = nil
         isPlaying = false
         
-        do {
-            try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        } catch {
-            print("Notice: Deactivating audio session note: \(error)")
-        }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
     
     func toggleSiren() {

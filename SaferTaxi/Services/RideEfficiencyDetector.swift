@@ -16,13 +16,8 @@ struct RideEfficiencyResult {
 
 enum RideEfficiencyDetector {
     private static var model: RouteAnomalyDetectorV2? = {
-        do {
-            let config = MLModelConfiguration()
-            return try RouteAnomalyDetectorV2(configuration: config)
-        } catch {
-            print("Notice: Core ML model RouteAnomalyDetectorV2 loading note: \(error)")
-            return nil
-        }
+        let config = MLModelConfiguration()
+        return try? RouteAnomalyDetectorV2(configuration: config)
     }()
     
     /// Calculates Haversine distance in kilometers between two GPS coordinates.
@@ -106,7 +101,7 @@ enum RideEfficiencyDetector {
                 isCoreMLAnomalous = (prediction.is_anomalous == 1)
                 detourProbability = isCoreMLAnomalous ? 0.95 : 0.05
             } catch {
-                print("Core ML Prediction error: \(error)")
+                // Ignore prediction errors in production
             }
         }
         

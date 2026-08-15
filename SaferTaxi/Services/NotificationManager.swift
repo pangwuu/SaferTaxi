@@ -46,11 +46,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: timeInterval, repeats: false)
         let request = UNNotificationRequest(identifier: "SaferTaxiExpirationAlert", content: content, trigger: trigger)
         
-        UNUserNotificationCenter.current().add(request) { error in
-            if let error = error {
-                print("Failed to add notification: \(error)")
-            }
-        }
+        UNUserNotificationCenter.current().add(request)
     }
     
     func cancelAllAlerts() {

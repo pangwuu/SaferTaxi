@@ -1,18 +1,19 @@
 import Foundation
 import AVFoundation
+import Observation
 
-class StrobeManager: ObservableObject {
+@Observable
+class StrobeManager {
     static let shared = StrobeManager()
     
     private var strobeTimer: Timer?
-    @Published var isStrobeActive: Bool = false
+    var isStrobeActive: Bool = false
     private var isTorchOn: Bool = false
     
     private init() {}
     
     func startStrobe() {
         guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else {
-            print("Notice: Strobe torch not available on current device/simulator.")
             isStrobeActive = true
             return
         }
@@ -29,7 +30,7 @@ class StrobeManager: ObservableObject {
                 device.torchMode = self.isTorchOn ? .on : .off
                 device.unlockForConfiguration()
             } catch {
-                print("Strobe configuration error: \(error)")
+                // Ignore torch configuration lock failures
             }
         }
     }
@@ -46,7 +47,7 @@ class StrobeManager: ObservableObject {
                 device.torchMode = .off
                 device.unlockForConfiguration()
             } catch {
-                print("Strobe shutdown error: \(error)")
+                // Ignore torch shutdown errors
             }
         }
     }
