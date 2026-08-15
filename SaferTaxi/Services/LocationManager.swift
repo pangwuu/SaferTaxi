@@ -67,6 +67,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     // Inefficient ride / fare scam tracking
     var cumulativeDistanceTraveled: CLLocationDistance = 0
     private var lastLocationForDistance: CLLocation? = nil
+    private var lastLocationForPolyline: CLLocation? = nil
     var isInefficientRideDetected: Bool = false
     var inefficientRideDetails: String = ""
     var initialRouteDistance: CLLocationDistance = 0
@@ -175,6 +176,8 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     func resetTripState() {
         currentGPSPolyline = []
         cumulativeDistanceTraveled = 0
+        lastLocationForDistance = nil
+        lastLocationForPolyline = nil
         currentOffRouteDistance = 0
         initialRouteDistance = 0
         tripStartTime = nil
@@ -230,18 +233,25 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             }
             
             // Accumulate actual driving distance & polyline (filter small jitter < 8m from polyline to save GPU vertices)
-            if let last = lastLocationForDistance {
-                let delta = location.distance(from: last)
+            if let lastDist = lastLocationForDistance {
+                let delta = location.distance(from: lastDist)
                 if delta > 1 && delta < 600 {
                     cumulativeDistanceTraveled += delta
-                    if delta >= 8.0 || currentGPSPolyline.isEmpty {
-                        currentGPSPolyline.append(location.coordinate)
-                    }
+                    lastLocationForDistance = location
+                }
+            } else {
+                lastLocationForDistance = location
+            }
+            
+            if let lastPoly = lastLocationForPolyline {
+                if location.distance(from: lastPoly) >= 8.0 {
+                    currentGPSPolyline.append(location.coordinate)
+                    lastLocationForPolyline = location
                 }
             } else {
                 currentGPSPolyline.append(location.coordinate)
+                lastLocationForPolyline = location
             }
-            lastLocationForDistance = location
             
             if tripStartTime == nil {
                 tripStartTime = Date()
