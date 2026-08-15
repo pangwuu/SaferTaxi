@@ -1,0 +1,778 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		00E46429991AB64A522C981F /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAB68979D4B83A64BC26AFBB /* AppViewModel.swift */; };
+		0BA785EAF893C0CB74B318F3 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D2B931D8137222EC8856C5E /* AppSettings.swift */; };
+		1180872717927558CE631E59 /* ContactPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD4CB5D26F6DDF526D76A8BF /* ContactPickerView.swift */; };
+		1A36D6E02F23A9FDA2E1E30D /* LicensePlateScannerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 381571B6252B62CC1F8A0C41 /* LicensePlateScannerService.swift */; };
+		1B7C31B3AA3E451D7B7CE48D /* RouteAnomalyDetectorV2.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = A66BC1DCE167E54E6BC81413 /* RouteAnomalyDetectorV2.mlpackage */; };
+		2CE71139C55A9DBAB41AAB53 /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B78BF0E5AD8508A2662E7E9 /* LocationManager.swift */; };
+		2DA1749066BAC493D987877E /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F31A4935D278644C09560B3B /* SplashView.swift */; };
+		348F4419E03DBD17DBD349C1 /* EmergencyContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95695E1B1BF8B939B3425AFA /* EmergencyContact.swift */; };
+		398141FB4DC9FA84FAEE1A21 /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BCB2BA15ACEEEF2A90FE416 /* ActivityView.swift */; };
+		4568E27CF8D409CB20397009 /* SirenManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9A7863A8775743C5079D51F /* SirenManager.swift */; };
+		490551961BD1AEBB0D67A71A /* PermissionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB214324F8193CA463BA032 /* PermissionsView.swift */; };
+		4E2655BAA933D4FC4AC18398 /* DocumentPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1D6540939EE81278636106 /* DocumentPickerView.swift */; };
+		5E015A556CD540036F3A170E /* FavoriteDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8790C832AE6678146FD55185 /* FavoriteDestination.swift */; };
+		5E96AC2F81F80AF1CE54B1F8 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50077252C9BDD34F01E42864 /* RootView.swift */; };
+		60634FAFD108C1ACC7889F56 /* LicensePlateScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020300133B7237FED7112EF7 /* LicensePlateScannerView.swift */; };
+		61C46601344E44C481BA197D /* SecurityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11654555A5F2858C6CA790CC /* SecurityManager.swift */; };
+		6420DFEB9DE5D57100D18C1E /* LocationSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50385FE44432EF03498EDCF2 /* LocationSearchService.swift */; };
+		682DD4D44623A18989CE4CBC /* ActiveDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FABE6CDF86502C32CF185E91 /* ActiveDashboardView.swift */; };
+		6B0652A60D8C4A8C0663551E /* EscalationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9701269EF218678A2EED21D /* EscalationView.swift */; };
+		6BF9695BCAE32A2C046AEB10 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E57C491821645410A5441E09 /* NetworkMonitor.swift */; };
+		6C9BF3E1A769EB553E5C0C0B /* TripLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F005F54F40151FBD199C41E /* TripLogger.swift */; };
+		795251D388E27044143E1DDD /* ContactsSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17BE81E06A8D7FF60B920496 /* ContactsSetupView.swift */; };
+		85FA63FADD30C36E5FF8008B /* GPXParserService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D21A6EA678C41AD79BF558 /* GPXParserService.swift */; };
+		899109B51D53CFF052AFB173 /* SaferTaxiUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E658480B7FF579567943B7F9 /* SaferTaxiUITests.swift */; };
+		8D492E69EAF1557CCD5C95BE /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D79568BF9DDE9E4987421D7 /* NotificationManager.swift */; };
+		8EC4033BE11E9234AF1F5E02 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451A2983B528EBE8CE6750EE /* DesignSystem.swift */; };
+		A6344CE583447A6FB2FC4223 /* Info 2.plist in Resources */ = {isa = PBXBuildFile; fileRef = C49DF8FCEAA49D48039266F7 /* Info 2.plist */; };
+		AC8150E7EE402ACD3C2117B0 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B85372E22AE50E68FA261D7D /* FavoritesView.swift */; };
+		ACB1553616C6BACE7FD6D25A /* TimeExtensionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 584DEE14DA2DF51DD7075E23 /* TimeExtensionSheet.swift */; };
+		B20A527FF8B1D0F6C9C36737 /* HomeMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2FFE221CA93D1AA758FA1A9 /* HomeMapView.swift */; };
+		B415B95567D7E360E0B798EF /* LicensePlateSchemaEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 533BDE2053BF8EBAA7FBD872 /* LicensePlateSchemaEngine.swift */; };
+		B444B54526DA244A66506A0D /* SOSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBF764B4CF12B6C0038A48B /* SOSView.swift */; };
+		B617632022638AB649810673 /* StrobeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A41D2880B0260DE6439D537 /* StrobeManager.swift */; };
+		B915F3A8B7DC8F7C55AF3557 /* ContactsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ECD0F44BC30DB3FD13EE9D5 /* ContactsManager.swift */; };
+		C0E2081697AC790D1C3FFE0A /* RideEfficiencyDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B632CF6E401EF7C55550BA4D /* RideEfficiencyDetector.swift */; };
+		C0F90C103C97292C39664D9A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD65B906B88F560DF5CACAF3 /* Theme.swift */; };
+		C15A0D47999A1CF1D50628D3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB38C338BCEFE156EEA65B08 /* SettingsView.swift */; };
+		DCAD4409D13438E4ABFFC894 /* SMSComposeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 906067BDEDC36CA26C170A0E /* SMSComposeManager.swift */; };
+		E08F0030D7B03D465BE1F0C8 /* RouteDeviationDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB5C6990F17261D761C7A5D /* RouteDeviationDetector.swift */; };
+		EC057B5B0A8268B1E1AEBD2C /* SaferTaxiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3FF7142C54922A87BE0F11 /* SaferTaxiTests.swift */; };
+		ED4572EB7D58616F11B11EFF /* SaferTaxiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 615871322DC26B007B2714EC /* SaferTaxiApp.swift */; };
+		F0E84627A2E370BF3B1B525D /* GPXTrajectorySimulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83912DC69C735D1DCA25C078 /* GPXTrajectorySimulator.swift */; };
+		F21B979529B63DCD45FDB19D /* TripState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B3CAF09D27D8EAE077A1CFB /* TripState.swift */; };
+		F78E04AF8E3C9C7A7DE42DC5 /* RecentDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03A11DC5C863F67EF9A88D21 /* RecentDestination.swift */; };
+		FA13D047440AA2244F60BB5C /* RecentDestinationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FEF10767E418035151BA724 /* RecentDestinationsView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1AFA3ED29508B4A0DEE3C13F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7B60C0FA4FEDD4CD253DF911 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0C622BF3ADEBC506F2D9D39E;
+			remoteInfo = SaferTaxi;
+		};
+		41A9A03B883943FD0E02D25D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7B60C0FA4FEDD4CD253DF911 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0C622BF3ADEBC506F2D9D39E;
+			remoteInfo = SaferTaxi;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		020300133B7237FED7112EF7 /* LicensePlateScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicensePlateScannerView.swift; sourceTree = "<group>"; };
+		03A11DC5C863F67EF9A88D21 /* RecentDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentDestination.swift; sourceTree = "<group>"; };
+		0A41D2880B0260DE6439D537 /* StrobeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrobeManager.swift; sourceTree = "<group>"; };
+		0B3CAF09D27D8EAE077A1CFB /* TripState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripState.swift; sourceTree = "<group>"; };
+		0D3FF7142C54922A87BE0F11 /* SaferTaxiTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaferTaxiTests.swift; sourceTree = "<group>"; };
+		0ECD0F44BC30DB3FD13EE9D5 /* ContactsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsManager.swift; sourceTree = "<group>"; };
+		0F005F54F40151FBD199C41E /* TripLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripLogger.swift; sourceTree = "<group>"; };
+		11654555A5F2858C6CA790CC /* SecurityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityManager.swift; sourceTree = "<group>"; };
+		17BE81E06A8D7FF60B920496 /* ContactsSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsSetupView.swift; sourceTree = "<group>"; };
+		1D79568BF9DDE9E4987421D7 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
+		2B78BF0E5AD8508A2662E7E9 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
+		2C1D6540939EE81278636106 /* DocumentPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentPickerView.swift; sourceTree = "<group>"; };
+		33E1A75E6F46D3BEC062662F /* SaferTaxiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SaferTaxiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		381571B6252B62CC1F8A0C41 /* LicensePlateScannerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicensePlateScannerService.swift; sourceTree = "<group>"; };
+		4127A2DC5395B65574D092F5 /* NormalRide.gpx */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = NormalRide.gpx; sourceTree = "<group>"; };
+		423B9FE570CD770653392F34 /* TunnelGPSOutage.gpx */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = TunnelGPSOutage.gpx; sourceTree = "<group>"; };
+		4475D0E72D7215CB869E351C /* MaliciousDetourScam.gpx */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = MaliciousDetourScam.gpx; sourceTree = "<group>"; };
+		451A2983B528EBE8CE6750EE /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		45A7E76F8764E4477EF0F1EA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		4D2B931D8137222EC8856C5E /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		4FB214324F8193CA463BA032 /* PermissionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsView.swift; sourceTree = "<group>"; };
+		50077252C9BDD34F01E42864 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		50385FE44432EF03498EDCF2 /* LocationSearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationSearchService.swift; sourceTree = "<group>"; };
+		533BDE2053BF8EBAA7FBD872 /* LicensePlateSchemaEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicensePlateSchemaEngine.swift; sourceTree = "<group>"; };
+		584DEE14DA2DF51DD7075E23 /* TimeExtensionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeExtensionSheet.swift; sourceTree = "<group>"; };
+		615871322DC26B007B2714EC /* SaferTaxiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaferTaxiApp.swift; sourceTree = "<group>"; };
+		66804D2C3FC6E67B9FA2E4B4 /* SaferTaxi.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SaferTaxi.entitlements; sourceTree = "<group>"; };
+		6EB5C6990F17261D761C7A5D /* RouteDeviationDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteDeviationDetector.swift; sourceTree = "<group>"; };
+		6FEF10767E418035151BA724 /* RecentDestinationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentDestinationsView.swift; sourceTree = "<group>"; };
+		7BCB2BA15ACEEEF2A90FE416 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
+		83912DC69C735D1DCA25C078 /* GPXTrajectorySimulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXTrajectorySimulator.swift; sourceTree = "<group>"; };
+		8790C832AE6678146FD55185 /* FavoriteDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteDestination.swift; sourceTree = "<group>"; };
+		906067BDEDC36CA26C170A0E /* SMSComposeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMSComposeManager.swift; sourceTree = "<group>"; };
+		95695E1B1BF8B939B3425AFA /* EmergencyContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmergencyContact.swift; sourceTree = "<group>"; };
+		A66BC1DCE167E54E6BC81413 /* RouteAnomalyDetectorV2.mlpackage */ = {isa = PBXFileReference; path = RouteAnomalyDetectorV2.mlpackage; sourceTree = "<group>"; };
+		A9A7863A8775743C5079D51F /* SirenManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SirenManager.swift; sourceTree = "<group>"; };
+		B632CF6E401EF7C55550BA4D /* RideEfficiencyDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideEfficiencyDetector.swift; sourceTree = "<group>"; };
+		B85372E22AE50E68FA261D7D /* FavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesView.swift; sourceTree = "<group>"; };
+		B9701269EF218678A2EED21D /* EscalationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EscalationView.swift; sourceTree = "<group>"; };
+		BAB68979D4B83A64BC26AFBB /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewModel.swift; sourceTree = "<group>"; };
+		C49DF8FCEAA49D48039266F7 /* Info 2.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "Info 2.plist"; sourceTree = "<group>"; };
+		CB38C338BCEFE156EEA65B08 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		DD4CB5D26F6DDF526D76A8BF /* ContactPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactPickerView.swift; sourceTree = "<group>"; };
+		E2FFE221CA93D1AA758FA1A9 /* HomeMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeMapView.swift; sourceTree = "<group>"; };
+		E57C491821645410A5441E09 /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
+		E5D21A6EA678C41AD79BF558 /* GPXParserService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXParserService.swift; sourceTree = "<group>"; };
+		E658480B7FF579567943B7F9 /* SaferTaxiUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaferTaxiUITests.swift; sourceTree = "<group>"; };
+		EDC2029A249981D6BDADC697 /* SaferTaxi.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SaferTaxi.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EFBF764B4CF12B6C0038A48B /* SOSView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SOSView.swift; sourceTree = "<group>"; };
+		F31A4935D278644C09560B3B /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
+		F48588687A49A05138984E98 /* SaferTaxiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SaferTaxiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FABE6CDF86502C32CF185E91 /* ActiveDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveDashboardView.swift; sourceTree = "<group>"; };
+		FD65B906B88F560DF5CACAF3 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		147B0EF30526BCA1A3580703 /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				B85372E22AE50E68FA261D7D /* FavoritesView.swift */,
+				E2FFE221CA93D1AA758FA1A9 /* HomeMapView.swift */,
+				020300133B7237FED7112EF7 /* LicensePlateScannerView.swift */,
+				6FEF10767E418035151BA724 /* RecentDestinationsView.swift */,
+			);
+			path = Home;
+			sourceTree = "<group>";
+		};
+		1557DE20AFB4E00AC27BB4B0 /* Common */ = {
+			isa = PBXGroup;
+			children = (
+				7BCB2BA15ACEEEF2A90FE416 /* ActivityView.swift */,
+				451A2983B528EBE8CE6750EE /* DesignSystem.swift */,
+				2C1D6540939EE81278636106 /* DocumentPickerView.swift */,
+			);
+			path = Common;
+			sourceTree = "<group>";
+		};
+		260789F1616EBA419C931A61 /* ActiveTrip */ = {
+			isa = PBXGroup;
+			children = (
+				FABE6CDF86502C32CF185E91 /* ActiveDashboardView.swift */,
+				CB38C338BCEFE156EEA65B08 /* SettingsView.swift */,
+				EFBF764B4CF12B6C0038A48B /* SOSView.swift */,
+				584DEE14DA2DF51DD7075E23 /* TimeExtensionSheet.swift */,
+			);
+			path = ActiveTrip;
+			sourceTree = "<group>";
+		};
+		29809C04D7A7B4B12C75F5B5 = {
+			isa = PBXGroup;
+			children = (
+				91E03084EEA3997CD69EA36E /* SaferTaxi */,
+				84AACD6547CBE4144E0BD734 /* SaferTaxiTests */,
+				6476831619663669B471B409 /* SaferTaxiUITests */,
+				738F74676C9093D594C69861 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5377575FEE42089D44F33E02 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				D39BF19D9357A0838BBE4683 /* GPX */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		6476831619663669B471B409 /* SaferTaxiUITests */ = {
+			isa = PBXGroup;
+			children = (
+				E658480B7FF579567943B7F9 /* SaferTaxiUITests.swift */,
+			);
+			path = SaferTaxiUITests;
+			sourceTree = "<group>";
+		};
+		738F74676C9093D594C69861 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EDC2029A249981D6BDADC697 /* SaferTaxi.app */,
+				33E1A75E6F46D3BEC062662F /* SaferTaxiTests.xctest */,
+				F48588687A49A05138984E98 /* SaferTaxiUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		84AACD6547CBE4144E0BD734 /* SaferTaxiTests */ = {
+			isa = PBXGroup;
+			children = (
+				0D3FF7142C54922A87BE0F11 /* SaferTaxiTests.swift */,
+			);
+			path = SaferTaxiTests;
+			sourceTree = "<group>";
+		};
+		91E03084EEA3997CD69EA36E /* SaferTaxi */ = {
+			isa = PBXGroup;
+			children = (
+				C49DF8FCEAA49D48039266F7 /* Info 2.plist */,
+				45A7E76F8764E4477EF0F1EA /* Info.plist */,
+				66804D2C3FC6E67B9FA2E4B4 /* SaferTaxi.entitlements */,
+				615871322DC26B007B2714EC /* SaferTaxiApp.swift */,
+				FD65B906B88F560DF5CACAF3 /* Theme.swift */,
+				E1EC63E830589C52DD186E90 /* Models */,
+				5377575FEE42089D44F33E02 /* Resources */,
+				C9C3EDE1D57FA772C0591488 /* Services */,
+				B766C495F42D4A1796A6D0B6 /* Views */,
+			);
+			path = SaferTaxi;
+			sourceTree = "<group>";
+		};
+		B4AB1B2494BAF278309A2482 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				DD4CB5D26F6DDF526D76A8BF /* ContactPickerView.swift */,
+				17BE81E06A8D7FF60B920496 /* ContactsSetupView.swift */,
+				4FB214324F8193CA463BA032 /* PermissionsView.swift */,
+				F31A4935D278644C09560B3B /* SplashView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		B766C495F42D4A1796A6D0B6 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				50077252C9BDD34F01E42864 /* RootView.swift */,
+				260789F1616EBA419C931A61 /* ActiveTrip */,
+				1557DE20AFB4E00AC27BB4B0 /* Common */,
+				C766F814937B4B39057B1733 /* Escalation */,
+				147B0EF30526BCA1A3580703 /* Home */,
+				B4AB1B2494BAF278309A2482 /* Onboarding */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		C766F814937B4B39057B1733 /* Escalation */ = {
+			isa = PBXGroup;
+			children = (
+				B9701269EF218678A2EED21D /* EscalationView.swift */,
+			);
+			path = Escalation;
+			sourceTree = "<group>";
+		};
+		C9C3EDE1D57FA772C0591488 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				BAB68979D4B83A64BC26AFBB /* AppViewModel.swift */,
+				0ECD0F44BC30DB3FD13EE9D5 /* ContactsManager.swift */,
+				E5D21A6EA678C41AD79BF558 /* GPXParserService.swift */,
+				83912DC69C735D1DCA25C078 /* GPXTrajectorySimulator.swift */,
+				381571B6252B62CC1F8A0C41 /* LicensePlateScannerService.swift */,
+				533BDE2053BF8EBAA7FBD872 /* LicensePlateSchemaEngine.swift */,
+				2B78BF0E5AD8508A2662E7E9 /* LocationManager.swift */,
+				50385FE44432EF03498EDCF2 /* LocationSearchService.swift */,
+				E57C491821645410A5441E09 /* NetworkMonitor.swift */,
+				1D79568BF9DDE9E4987421D7 /* NotificationManager.swift */,
+				B632CF6E401EF7C55550BA4D /* RideEfficiencyDetector.swift */,
+				6EB5C6990F17261D761C7A5D /* RouteDeviationDetector.swift */,
+				11654555A5F2858C6CA790CC /* SecurityManager.swift */,
+				A9A7863A8775743C5079D51F /* SirenManager.swift */,
+				906067BDEDC36CA26C170A0E /* SMSComposeManager.swift */,
+				0A41D2880B0260DE6439D537 /* StrobeManager.swift */,
+				0F005F54F40151FBD199C41E /* TripLogger.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		D39BF19D9357A0838BBE4683 /* GPX */ = {
+			isa = PBXGroup;
+			children = (
+				4475D0E72D7215CB869E351C /* MaliciousDetourScam.gpx */,
+				4127A2DC5395B65574D092F5 /* NormalRide.gpx */,
+				423B9FE570CD770653392F34 /* TunnelGPSOutage.gpx */,
+			);
+			path = GPX;
+			sourceTree = "<group>";
+		};
+		E1EC63E830589C52DD186E90 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				4D2B931D8137222EC8856C5E /* AppSettings.swift */,
+				95695E1B1BF8B939B3425AFA /* EmergencyContact.swift */,
+				8790C832AE6678146FD55185 /* FavoriteDestination.swift */,
+				03A11DC5C863F67EF9A88D21 /* RecentDestination.swift */,
+				A66BC1DCE167E54E6BC81413 /* RouteAnomalyDetectorV2.mlpackage */,
+				0B3CAF09D27D8EAE077A1CFB /* TripState.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0C622BF3ADEBC506F2D9D39E /* SaferTaxi */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 029D27107A4E869954D62E6C /* Build configuration list for PBXNativeTarget "SaferTaxi" */;
+			buildPhases = (
+				A1B6A5AE9487E9063311366F /* Sources */,
+				9E94D21DAD0FC40BA72FC4E8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SaferTaxi;
+			packageProductDependencies = (
+			);
+			productName = SaferTaxi;
+			productReference = EDC2029A249981D6BDADC697 /* SaferTaxi.app */;
+			productType = "com.apple.product-type.application";
+		};
+		628F578B8013C49F1D158624 /* SaferTaxiTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5EDE33CF241F09284C7869D1 /* Build configuration list for PBXNativeTarget "SaferTaxiTests" */;
+			buildPhases = (
+				443DD42031F174BBBA0D7253 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B161333C015BAB7F62478957 /* PBXTargetDependency */,
+			);
+			name = SaferTaxiTests;
+			packageProductDependencies = (
+			);
+			productName = SaferTaxiTests;
+			productReference = 33E1A75E6F46D3BEC062662F /* SaferTaxiTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		AE755F50849A6BC24E3F1CC0 /* SaferTaxiUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 76ED7DCC0E21EB6A752E10B4 /* Build configuration list for PBXNativeTarget "SaferTaxiUITests" */;
+			buildPhases = (
+				F1D2E6723352D22E445E7F0C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E17BFBAB3D19B9308CFA2E6A /* PBXTargetDependency */,
+			);
+			name = SaferTaxiUITests;
+			packageProductDependencies = (
+			);
+			productName = SaferTaxiUITests;
+			productReference = F48588687A49A05138984E98 /* SaferTaxiUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7B60C0FA4FEDD4CD253DF911 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					0C622BF3ADEBC506F2D9D39E = {
+						DevelopmentTeam = 6ZSG9RU5VN;
+						ProvisioningStyle = Automatic;
+					};
+					628F578B8013C49F1D158624 = {
+						DevelopmentTeam = 6ZSG9RU5VN;
+						ProvisioningStyle = Automatic;
+					};
+					AE755F50849A6BC24E3F1CC0 = {
+						DevelopmentTeam = 6ZSG9RU5VN;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 0C622BF3ADEBC506F2D9D39E;
+					};
+				};
+			};
+			buildConfigurationList = BBEC239BEDDD3A7426C191E9 /* Build configuration list for PBXProject "SaferTaxi" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 29809C04D7A7B4B12C75F5B5;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 738F74676C9093D594C69861 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0C622BF3ADEBC506F2D9D39E /* SaferTaxi */,
+				628F578B8013C49F1D158624 /* SaferTaxiTests */,
+				AE755F50849A6BC24E3F1CC0 /* SaferTaxiUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9E94D21DAD0FC40BA72FC4E8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A6344CE583447A6FB2FC4223 /* Info 2.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		443DD42031F174BBBA0D7253 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC057B5B0A8268B1E1AEBD2C /* SaferTaxiTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B6A5AE9487E9063311366F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				682DD4D44623A18989CE4CBC /* ActiveDashboardView.swift in Sources */,
+				398141FB4DC9FA84FAEE1A21 /* ActivityView.swift in Sources */,
+				0BA785EAF893C0CB74B318F3 /* AppSettings.swift in Sources */,
+				00E46429991AB64A522C981F /* AppViewModel.swift in Sources */,
+				1180872717927558CE631E59 /* ContactPickerView.swift in Sources */,
+				B915F3A8B7DC8F7C55AF3557 /* ContactsManager.swift in Sources */,
+				795251D388E27044143E1DDD /* ContactsSetupView.swift in Sources */,
+				8EC4033BE11E9234AF1F5E02 /* DesignSystem.swift in Sources */,
+				4E2655BAA933D4FC4AC18398 /* DocumentPickerView.swift in Sources */,
+				348F4419E03DBD17DBD349C1 /* EmergencyContact.swift in Sources */,
+				6B0652A60D8C4A8C0663551E /* EscalationView.swift in Sources */,
+				5E015A556CD540036F3A170E /* FavoriteDestination.swift in Sources */,
+				AC8150E7EE402ACD3C2117B0 /* FavoritesView.swift in Sources */,
+				85FA63FADD30C36E5FF8008B /* GPXParserService.swift in Sources */,
+				F0E84627A2E370BF3B1B525D /* GPXTrajectorySimulator.swift in Sources */,
+				B20A527FF8B1D0F6C9C36737 /* HomeMapView.swift in Sources */,
+				1A36D6E02F23A9FDA2E1E30D /* LicensePlateScannerService.swift in Sources */,
+				60634FAFD108C1ACC7889F56 /* LicensePlateScannerView.swift in Sources */,
+				B415B95567D7E360E0B798EF /* LicensePlateSchemaEngine.swift in Sources */,
+				2CE71139C55A9DBAB41AAB53 /* LocationManager.swift in Sources */,
+				6420DFEB9DE5D57100D18C1E /* LocationSearchService.swift in Sources */,
+				6BF9695BCAE32A2C046AEB10 /* NetworkMonitor.swift in Sources */,
+				8D492E69EAF1557CCD5C95BE /* NotificationManager.swift in Sources */,
+				490551961BD1AEBB0D67A71A /* PermissionsView.swift in Sources */,
+				F78E04AF8E3C9C7A7DE42DC5 /* RecentDestination.swift in Sources */,
+				FA13D047440AA2244F60BB5C /* RecentDestinationsView.swift in Sources */,
+				C0E2081697AC790D1C3FFE0A /* RideEfficiencyDetector.swift in Sources */,
+				5E96AC2F81F80AF1CE54B1F8 /* RootView.swift in Sources */,
+				1B7C31B3AA3E451D7B7CE48D /* RouteAnomalyDetectorV2.mlpackage in Sources */,
+				E08F0030D7B03D465BE1F0C8 /* RouteDeviationDetector.swift in Sources */,
+				DCAD4409D13438E4ABFFC894 /* SMSComposeManager.swift in Sources */,
+				B444B54526DA244A66506A0D /* SOSView.swift in Sources */,
+				ED4572EB7D58616F11B11EFF /* SaferTaxiApp.swift in Sources */,
+				61C46601344E44C481BA197D /* SecurityManager.swift in Sources */,
+				C15A0D47999A1CF1D50628D3 /* SettingsView.swift in Sources */,
+				4568E27CF8D409CB20397009 /* SirenManager.swift in Sources */,
+				2DA1749066BAC493D987877E /* SplashView.swift in Sources */,
+				B617632022638AB649810673 /* StrobeManager.swift in Sources */,
+				C0F90C103C97292C39664D9A /* Theme.swift in Sources */,
+				ACB1553616C6BACE7FD6D25A /* TimeExtensionSheet.swift in Sources */,
+				6C9BF3E1A769EB553E5C0C0B /* TripLogger.swift in Sources */,
+				F21B979529B63DCD45FDB19D /* TripState.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1D2E6723352D22E445E7F0C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				899109B51D53CFF052AFB173 /* SaferTaxiUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B161333C015BAB7F62478957 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0C622BF3ADEBC506F2D9D39E /* SaferTaxi */;
+			targetProxy = 41A9A03B883943FD0E02D25D /* PBXContainerItemProxy */;
+		};
+		E17BFBAB3D19B9308CFA2E6A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0C622BF3ADEBC506F2D9D39E /* SaferTaxi */;
+			targetProxy = 1AFA3ED29508B4A0DEE3C13F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1F59592A0C781A3E03AC0DE3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnywu.SaferTaxiTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SaferTaxi.app/SaferTaxi";
+			};
+			name = Debug;
+		};
+		295C6729BFF681D75C05E8EA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnywu.SaferTaxiUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SaferTaxi;
+			};
+			name = Release;
+		};
+		2CAA45FB67C7BC020A21A4D0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = SaferTaxi/SaferTaxi.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
+				INFOPLIST_FILE = SaferTaxi/Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnywu.SaferTaxi;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		3707DF4CF3B998EF3C2A09A6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		41458F0B7C5A3B7EB32E66D1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = SaferTaxi/SaferTaxi.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
+				INFOPLIST_FILE = SaferTaxi/Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnywu.SaferTaxi;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		6633CD6C84547C3BE0B1D495 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnywu.SaferTaxiTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SaferTaxi.app/SaferTaxi";
+			};
+			name = Release;
+		};
+		6CF4BEC45EA856AB432E0FF1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6ZSG9RU5VN;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnywu.SaferTaxiUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SaferTaxi;
+			};
+			name = Debug;
+		};
+		9CE03221B39EE4717B3337E0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		029D27107A4E869954D62E6C /* Build configuration list for PBXNativeTarget "SaferTaxi" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2CAA45FB67C7BC020A21A4D0 /* Debug */,
+				41458F0B7C5A3B7EB32E66D1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5EDE33CF241F09284C7869D1 /* Build configuration list for PBXNativeTarget "SaferTaxiTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1F59592A0C781A3E03AC0DE3 /* Debug */,
+				6633CD6C84547C3BE0B1D495 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		76ED7DCC0E21EB6A752E10B4 /* Build configuration list for PBXNativeTarget "SaferTaxiUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6CF4BEC45EA856AB432E0FF1 /* Debug */,
+				295C6729BFF681D75C05E8EA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BBEC239BEDDD3A7426C191E9 /* Build configuration list for PBXProject "SaferTaxi" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9CE03221B39EE4717B3337E0 /* Debug */,
+				3707DF4CF3B998EF3C2A09A6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 7B60C0FA4FEDD4CD253DF911 /* Project object */;
+}

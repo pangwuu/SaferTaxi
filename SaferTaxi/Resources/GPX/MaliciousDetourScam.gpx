@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="SaferTaxi" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Malicious Detour Scam - Pyrmont Loop</name>
+    <trkseg>
+      <trkpt lat="-33.8568" lon="151.2153"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8580" lon="151.2050"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8600" lon="151.1980"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8630" lon="151.1930"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8660" lon="151.1910"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8700" lon="151.1920"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8730" lon="151.1940"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8760" lon="151.1980"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8780" lon="151.2020"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8760" lon="151.2050"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8745" lon="151.2060"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8732" lon="151.2067"><ele>10</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

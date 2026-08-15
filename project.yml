@@ -1,0 +1,57 @@
+name: SaferTaxi
+options:
+  bundleIdPrefix: com.johnnywu
+  deploymentTarget:
+    iOS: "17.0"
+
+targets:
+  SaferTaxi:
+    type: application
+    platform: iOS
+    sources:
+      - path: SaferTaxi
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.johnnywu.SaferTaxi
+      DEVELOPMENT_TEAM: "6ZSG9RU5VN"
+      CODE_SIGN_STYLE: Automatic
+      CODE_SIGN_ENTITLEMENTS: SaferTaxi/SaferTaxi.entitlements
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIRequiresFullScreen: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+    info:
+      path: SaferTaxi/Info.plist
+      properties:
+        NSLocationAlwaysAndWhenInUseUsageDescription: "SaferTaxi requires background location access to verify you arrive safely and update your ride timer."
+        NSLocationWhenInUseUsageDescription: "SaferTaxi requires location access to search destinations and track your ride."
+        NSFaceIDUsageDescription: "SaferTaxi uses FaceID to verify you are the one ending the trip."
+        NSCameraUsageDescription: "SaferTaxi requires camera access to scan and verify taxi license plates and medallions."
+        UIBackgroundModes:
+          - location
+        UILaunchScreen: {}
+        CFBundleDisplayName: "SaferTaxi"
+
+  SaferTaxiTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SaferTaxiTests
+    dependencies:
+      - target: SaferTaxi
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.johnnywu.SaferTaxiTests
+      DEVELOPMENT_TEAM: "6ZSG9RU5VN"
+      CODE_SIGN_STYLE: Automatic
+      GENERATE_INFOPLIST_FILE: YES
+
+  SaferTaxiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SaferTaxiUITests
+    dependencies:
+      - target: SaferTaxi
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.johnnywu.SaferTaxiUITests
+      DEVELOPMENT_TEAM: "6ZSG9RU5VN"
+      CODE_SIGN_STYLE: Automatic
+      GENERATE_INFOPLIST_FILE: YES

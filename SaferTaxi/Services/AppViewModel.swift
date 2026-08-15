@@ -1,0 +1,902 @@
+import Foundation
+import Observation
+import CoreLocation
+import MapKit
+import AudioToolbox
+import MessageUI
+
+@MainActor
+@Observable
+class AppViewModel {
+    // Application States
+    var currentState: TripState = .onboarding
+    var settings = AppSettings()
+    
+    // Sub-Managers
+    let locationManager: LocationManager
+    let notificationManager: NotificationManager
+    let contactsManager: ContactsManager
+    let networkMonitor = NetworkMonitor()
+    
+    // Recent & Favorite Destinations
+    var recentDestinations: [RecentDestination] = []
+    var favoriteDestinations: [FavoriteDestination] = []
+    private let favoritesKey = "SaferTaxiFavorites"
+    
+    // Active Trip State
+    var destinationName: String = ""
+    var destinationCoordinate: CLLocationCoordinate2D?
+    var targetETA: Date?
+    var remainingTime: TimeInterval = 0
+    var totalTripDuration: TimeInterval = 1.0
+    var displayTimerString: String = "00:00"
+    var isDashboardMinimized: Bool = false
+    
+    // Escalation State
+    var escalationGraceRemaining: Int = 15
+    
+    // Looping system sound timer
+    private var alarmLoopTimer: Timer?
+    
+    // Internal Timers
+    private var tripTimer: Timer?
+    private var graceTimer: Timer?
+    private var tripEndTime: Date?
+    private var originalTripEndTime: Date?
+    var showArrivalBanner: Bool = false
+    private var wasConnected: Bool = true
+    
+    // Route Deviation state
+    var showRouteDeviationAlert: Bool = false
+    var deviationPromptSecondsRemaining: Int = 30
+    private var deviationTimer: Timer?
+    
+    // Unscheduled Stop state
+    var showUnscheduledStopBanner: Bool = false
+    
+    // Inefficient Ride state
+    var showInefficientRideBanner: Bool = false
+    var inefficientRideDetailsText: String = ""
+    
+    // SMS Composition state
+    var showSMSComposer = false
+    var smsRecipients: [String] = []
+    var smsBody: String = ""
+    
+    // Emergency SOS state
+    var currentStreetAddress: String = ""
+    var isSirenActive: Bool { SirenManager.shared.isPlaying }
+    var isStrobeActive: Bool { StrobeManager.shared.isStrobeActive }
+    private let geocoder = CLGeocoder()
+    
+    // License Plate Scanner state
+    var expectedLicensePlate: String = ""
+    var showLicensePlateScanner: Bool = false
+    
+    // Custom Time Extension state
+    var showTimeExtensionSheet: Bool = false
+    
+    init(
+        locationManager: LocationManager = LocationManager(),
+        notificationManager: NotificationManager = NotificationManager(),
+        contactsManager: ContactsManager = ContactsManager()
+    ) {
+        self.locationManager = locationManager
+        self.notificationManager = notificationManager
+        self.contactsManager = contactsManager
+        
+        loadSettings()
+        loadRecentDestinations()
+        loadFavoritesFromStorage()
+        setupNotificationObservers()
+        determineInitialState()
+    }
+    
+    func completeOnboarding() {
+        UserDefaults.standard.set(true, forKey: "SaferTaxiHasCompletedOnboarding")
+        self.currentState = .idle
+    }
+    
+    func determineInitialState() {
+        if ProcessInfo.processInfo.arguments.contains("--skip-onboarding") {
+            currentState = .idle
+            return
+        }
+        if ProcessInfo.processInfo.arguments.contains("--reset-state") {
+            UserDefaults.standard.removeObject(forKey: "SaferTaxiHasCompletedOnboarding")
+            contactsManager.savedContacts = []
+            contactsManager.saveContactsToStorage()
+            currentState = .onboarding
+            return
+        }
+        let hasCompleted = UserDefaults.standard.bool(forKey: "SaferTaxiHasCompletedOnboarding")
+        let hasContacts = !contactsManager.savedContacts.isEmpty
+        
+        if hasCompleted || hasContacts {
+            currentState = .idle
+        } else {
+            currentState = .onboarding
+        }
+    }
+    
+    private func setupNotificationObservers() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleETADelay(_:)),
+            name: .etaDelayed,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleETAImproved(_:)),
+            name: .etaImproved,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleArrivalAtDestination),
+            name: .arrivedAtDestination,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAlertTapped),
+            name: .alertTapped,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleRouteDeviationDetected),
+            name: .routeDeviationDetected,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleUnscheduledStopDetected),
+            name: .unscheduledStopDetected,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleInefficientRideDetected(_:)),
+            name: .inefficientRideDetected,
+            object: nil
+        )
+    }
+    
+    /// Maximum cumulative ETA extension allowed before we stop auto-extending.
+    private var cumulativeETAExtension: TimeInterval = 0
+    
+    @objc private func handleETADelay(_ notification: Notification) {
+        guard currentState == .active, !locationManager.isRouteDeviated else { return }
+        if let userInfo = notification.userInfo,
+           let delay = userInfo["delay"] as? TimeInterval,
+           let newETA = userInfo["newETA"] as? Date {
+            
+            // Cap: max(safetyBuffer * 3, 30 minutes)
+            let maxExtension = max(TimeInterval(settings.safetyBufferMinutes * 60 * 3), 1800)
+            let allowedDelay = min(delay, maxExtension - cumulativeETAExtension)
+            
+            guard allowedDelay > 0 else {
+                // Already at max extension — warn user but don't extend further
+                notificationManager.scheduleETAPushNotification(newETA: newETA)
+                return
+            }
+            
+            cumulativeETAExtension += allowedDelay
+            
+            self.remainingTime += allowedDelay
+            self.totalTripDuration += allowedDelay
+            self.targetETA = newETA
+            
+            TripLogger.trafficDelayDetected(addedMinutes: Int(allowedDelay / 60), newETA: newETA)
+            
+            if let currentEndTime = self.tripEndTime {
+                let newEndTime = currentEndTime.addingTimeInterval(allowedDelay)
+                self.tripEndTime = newEndTime
+                // Reschedule proactively
+                self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
+            }
+            
+            // Send standard non-disruptive local notification
+            notificationManager.scheduleETAPushNotification(newETA: newETA)
+        }
+    }
+    
+    @objc private func handleETAImproved(_ notification: Notification) {
+        guard currentState == .active else { return }
+        if let userInfo = notification.userInfo,
+           let improvement = userInfo["improvement"] as? TimeInterval,
+           let newETA = userInfo["newETA"] as? Date {
+            
+            guard improvement > 0, cumulativeETAExtension > 0 else { return }
+            
+            let recoverable = min(improvement, cumulativeETAExtension)
+            guard let currentEndTime = self.tripEndTime,
+                  let originalEndTime = self.originalTripEndTime else { return }
+            
+            let proposedEndTime = currentEndTime.addingTimeInterval(-recoverable)
+            let newEndTime = max(proposedEndTime, originalEndTime)
+            let actualRecovered = currentEndTime.timeIntervalSince(newEndTime)
+            
+            guard actualRecovered > 0 else { return }
+            
+            cumulativeETAExtension = max(0, cumulativeETAExtension - actualRecovered)
+            remainingTime = max(0, newEndTime.timeIntervalSince(Date()))
+            totalTripDuration = max(1.0, totalTripDuration - actualRecovered)
+            targetETA = newETA
+            tripEndTime = newEndTime
+            
+            notificationManager.scheduleAlert(at: newEndTime, soundName: settings.selectedSound.rawValue)
+            updateDisplayTimerString()
+        }
+    }
+    
+    @objc private func handleArrivalAtDestination() {
+        guard currentState == .active else { return }
+        showArrivalBanner = true
+        notificationManager.scheduleArrivalReminder()
+    }
+    
+    @objc private func handleRouteDeviationDetected() {
+        guard currentState == .active else { return }
+        showRouteDeviationAlert = true
+        deviationPromptSecondsRemaining = 30
+        
+        deviationTimer?.invalidate()
+        deviationTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            MainActor.assumeIsolated {
+                if self.deviationPromptSecondsRemaining > 1 {
+                    self.deviationPromptSecondsRemaining -= 1
+                } else {
+                    self.deviationPromptSecondsRemaining = 0
+                    self.deviationTimer?.invalidate()
+                    self.deviationTimer = nil
+                    self.enterEscalation()
+                }
+            }
+        }
+    }
+    
+    @objc private func handleUnscheduledStopDetected() {
+        guard currentState == .active else { return }
+        showUnscheduledStopBanner = true
+        notificationManager.scheduleUnscheduledStopNotification()
+    }
+    
+    @objc private func handleInefficientRideDetected(_ notification: Notification) {
+        guard currentState == .active else { return }
+        showInefficientRideBanner = true
+        inefficientRideDetailsText = notification.userInfo?["details"] as? String ?? "Inefficient route detected (+30% distance/time vs optimal)."
+    }
+    
+    func acceptDetour() {
+        deviationTimer?.invalidate()
+        deviationTimer = nil
+        showRouteDeviationAlert = false
+        locationManager.isRouteDeviated = false
+        locationManager.deviationStartTime = nil
+        
+        locationManager.recalculateRouteAndETA(force: true)
+        if let newETA = locationManager.currentETA {
+            let travelTime = max(60, newETA.timeIntervalSince(Date()))
+            let proportionalBuffer = ceil(travelTime * 0.10)
+            let settingsBuffer = TimeInterval(settings.safetyBufferMinutes * 60)
+            let safetyBuffer = max(settingsBuffer, proportionalBuffer)
+            let newEndTime = Date().addingTimeInterval(travelTime + safetyBuffer)
+            
+            self.targetETA = newETA
+            self.tripEndTime = newEndTime
+            self.remainingTime = max(0, newEndTime.timeIntervalSince(Date()))
+            self.totalTripDuration = self.remainingTime
+            self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
+            self.updateDisplayTimerString()
+        }
+    }
+    
+    @objc private func handleAlertTapped() {
+        if currentState == .active || currentState == .escalation {
+            enterEscalation()
+        }
+    }
+    
+    // MARK: - Settings Persistence
+    private let settingsKey = "SaferTaxiSettings"
+    private let recentDestinationsKey = "SaferTaxiRecentDestinations"
+    
+    func saveSettings() {
+        if let encoded = try? JSONEncoder().encode(settings) {
+            UserDefaults.standard.set(encoded, forKey: settingsKey)
+        }
+        // Update locationManager threshold when settings change
+        locationManager.etaDelayThreshold = TimeInterval(settings.etaDelayThresholdSeconds)
+    }
+    
+    func loadSettings() {
+        if let data = UserDefaults.standard.data(forKey: settingsKey),
+           let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) {
+            self.settings = decoded
+            locationManager.etaDelayThreshold = TimeInterval(decoded.etaDelayThresholdSeconds)
+        }
+    }
+    
+    func saveRecentDestinations() {
+        if let encoded = try? JSONEncoder().encode(recentDestinations) {
+            UserDefaults.standard.set(encoded, forKey: recentDestinationsKey)
+        }
+    }
+    
+    func loadRecentDestinations() {
+        if let data = UserDefaults.standard.data(forKey: recentDestinationsKey),
+           let decoded = try? JSONDecoder().decode([RecentDestination].self, from: data) {
+            self.recentDestinations = decoded
+        }
+    }
+    
+    private func addRecentDestination(name: String, coordinate: CLLocationCoordinate2D) {
+        let newDest = RecentDestination(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude, date: Date())
+        
+        // Remove existing if same name (approximate match)
+        recentDestinations.removeAll(where: { $0.name == name })
+        
+        recentDestinations.insert(newDest, at: 0)
+        
+        // Keep only top 5
+        if recentDestinations.count > 5 {
+            recentDestinations = Array(recentDestinations.prefix(5))
+        }
+        
+        saveRecentDestinations()
+    }
+    
+    func removeRecentDestination(id: UUID) {
+        recentDestinations.removeAll(where: { $0.id == id })
+        saveRecentDestinations()
+    }
+    
+    func clearAllRecentDestinations() {
+        recentDestinations.removeAll()
+        saveRecentDestinations()
+    }
+    
+    // MARK: - Favorites Management
+    
+    func saveFavoritesToStorage() {
+        if let encoded = try? JSONEncoder().encode(favoriteDestinations) {
+            UserDefaults.standard.set(encoded, forKey: favoritesKey)
+        }
+    }
+    
+    func loadFavoritesFromStorage() {
+        if let data = UserDefaults.standard.data(forKey: favoritesKey),
+           let decoded = try? JSONDecoder().decode([FavoriteDestination].self, from: data) {
+            self.favoriteDestinations = decoded
+        }
+    }
+    
+    func addFavoriteDestination(_ favorite: FavoriteDestination) {
+        favoriteDestinations.removeAll(where: { $0.name == favorite.name })
+        favoriteDestinations.append(favorite)
+        saveFavoritesToStorage()
+    }
+    
+    func removeFavoriteDestination(id: UUID) {
+        favoriteDestinations.removeAll(where: { $0.id == id })
+        saveFavoritesToStorage()
+    }
+    
+    func removeFavoriteDestination(at offsets: IndexSet) {
+        favoriteDestinations.remove(atOffsets: offsets)
+        saveFavoritesToStorage()
+    }
+    
+    var lastManualExtensionSeconds: TimeInterval? = nil
+    var showUndoToast: Bool = false
+    
+    func extendTripManually(minutes: Int) {
+        guard currentState == .active else { return }
+        let addedSeconds = TimeInterval(minutes * 60)
+        let currentEndTime = self.tripEndTime ?? Date().addingTimeInterval(self.remainingTime)
+        let newEndTime = currentEndTime.addingTimeInterval(addedSeconds)
+        self.tripEndTime = newEndTime
+        self.remainingTime = max(0, newEndTime.timeIntervalSince(Date()))
+        self.totalTripDuration += addedSeconds
+        
+        let newETA = (self.targetETA ?? Date()).addingTimeInterval(addedSeconds)
+        self.targetETA = newETA
+        self.locationManager.currentETA = newETA
+        
+        self.lastManualExtensionSeconds = addedSeconds
+        self.showUndoToast = true
+        
+        TripLogger.tripManualExtension(addedMinutes: minutes, newRemainingSeconds: self.remainingTime)
+        
+        self.updateDisplayTimerString()
+        self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
+    }
+    
+    func undoLastTripExtension() {
+        guard currentState == .active, let seconds = lastManualExtensionSeconds, seconds > 0 else { return }
+        let currentEndTime = self.tripEndTime ?? Date().addingTimeInterval(self.remainingTime)
+        let newEndTime = currentEndTime.addingTimeInterval(-seconds)
+        self.tripEndTime = newEndTime
+        self.remainingTime = max(0, newEndTime.timeIntervalSince(Date()))
+        self.totalTripDuration = max(1.0, self.totalTripDuration - seconds)
+        
+        if let currentTarget = self.targetETA {
+            let revertedETA = currentTarget.addingTimeInterval(-seconds)
+            self.targetETA = revertedETA
+            self.locationManager.currentETA = revertedETA
+        }
+        
+        self.lastManualExtensionSeconds = nil
+        self.showUndoToast = false
+        
+        self.updateDisplayTimerString()
+        self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
+    }
+    
+    // MARK: - Trip lifecycle actions
+    
+    func selectDestination(_ name: String, coordinate: CLLocationCoordinate2D) {
+        self.destinationName = name
+        self.destinationCoordinate = coordinate
+        
+        // Clear stale route state before recalculating for new destination
+        locationManager.currentETA = nil
+        locationManager.currentRoute = nil
+        locationManager.initialETA = nil
+        locationManager.tollFreeRoute = nil
+        locationManager.tollFreeETA = nil
+        locationManager.routeError = nil
+        
+        locationManager.destinationCoordinate = coordinate
+        locationManager.recalculateRouteAndETA(force: true)
+        
+        addRecentDestination(name: name, coordinate: coordinate)
+    }
+    
+    func startTrip(routeETA: Date) {
+        let coord = destinationCoordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
+        self.destinationCoordinate = coord
+        if destinationName.isEmpty {
+            destinationName = "Selected Destination"
+        }
+        
+        // Reset cumulative extension tracking, location manager state, and route history for the new trip
+        cumulativeETAExtension = 0
+        locationManager.resetTripState()
+        locationManager.routeHistory = []
+        locationManager.currentOffRouteDistance = 0
+        
+        self.targetETA = routeETA
+        let travelTime = max(60, routeETA.timeIntervalSince(Date()))
+        let proportionalBuffer = ceil(travelTime * 0.10)
+        let settingsBuffer = TimeInterval(settings.safetyBufferMinutes * 60)
+        let safetyBuffer = max(settingsBuffer, proportionalBuffer)
+        self.remainingTime = travelTime + safetyBuffer
+        self.totalTripDuration = self.remainingTime
+        let endTime = Date().addingTimeInterval(self.remainingTime)
+        self.tripEndTime = endTime
+        self.originalTripEndTime = endTime
+        self.showArrivalBanner = false
+        self.showUnscheduledStopBanner = false
+        self.showInefficientRideBanner = false
+        self.inefficientRideDetailsText = ""
+        self.wasConnected = networkMonitor.isConnected
+        
+        self.isDashboardMinimized = false
+        self.currentState = .active
+        locationManager.startUpdatingLocation()
+        
+        // Schedule future notification proactively
+        notificationManager.scheduleAlert(at: endTime, soundName: settings.selectedSound.rawValue)
+        
+        TripLogger.tripStarted(
+            destination: destinationName,
+            distanceMeters: locationManager.initialRouteDistance > 0 ? locationManager.initialRouteDistance : 2000,
+            etaMinutes: Int(travelTime / 60),
+            bufferMinutes: Int(safetyBuffer / 60)
+        )
+        
+        startTripTimer()
+    }
+    
+    func endTrip(completion: @escaping (Bool) -> Void) {
+        if settings.requireBiometricsToEnd {
+            SecurityManager.shared.authenticateUser(reason: "Authenticate to end trip monitoring") { [weak self] success, error in
+                guard let self = self else { return }
+                if success {
+                    self.performTripCleanup()
+                    completion(true)
+                } else {
+                    completion(false)
+                }
+            }
+        } else {
+            performTripCleanup()
+            completion(true)
+        }
+    }
+    
+    func performTripCleanup() {
+        GPXTrajectorySimulator.shared.stopSimulation()
+        stopTripTimer()
+        stopGraceTimer()
+        stopAlarmSound()
+        deviationTimer?.invalidate()
+        deviationTimer = nil
+        showRouteDeviationAlert = false
+        deviationPromptSecondsRemaining = 30
+        showUnscheduledStopBanner = false
+        showInefficientRideBanner = false
+        inefficientRideDetailsText = ""
+        notificationManager.cancelAllAlerts()
+        
+        locationManager.stopUpdatingLocation()
+        locationManager.destinationCoordinate = nil
+        locationManager.currentRoute = nil
+        locationManager.routeHistory = []
+        locationManager.currentOffRouteDistance = 0
+        locationManager.initialETA = nil
+        locationManager.currentETA = nil
+        locationManager.tollFreeRoute = nil
+        locationManager.tollFreeETA = nil
+        
+        self.isDashboardMinimized = false
+        self.showArrivalBanner = false
+        self.originalTripEndTime = nil
+        self.currentState = .idle
+        
+        TripLogger.tripEnded(reason: "Completed or Cleaned Up")
+    }
+    
+    func manualSOS() {
+        stopTripTimer()
+        stopGraceTimer()
+        stopAlarmSound()
+        triggerFinalSOS()
+    }
+    
+    // MARK: - Timers
+    
+    private func startTripTimer() {
+        tripTimer?.invalidate()
+        updateDisplayTimerString()
+        
+        tripTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            MainActor.assumeIsolated {
+                if !self.wasConnected && self.networkMonitor.isConnected {
+                    self.wasConnected = true
+                    self.locationManager.retryRouteCalculation()
+                } else {
+                    self.wasConnected = self.networkMonitor.isConnected
+                }
+                
+                guard let endTime = self.tripEndTime else { return }
+                let now = Date()
+                if now < endTime {
+                    self.remainingTime = endTime.timeIntervalSince(now)
+                    self.updateDisplayTimerString()
+                } else {
+                    self.remainingTime = 0
+                    self.updateDisplayTimerString()
+                    self.tripTimerExpired()
+                }
+            }
+        }
+    }
+    
+    private func stopTripTimer() {
+        tripTimer?.invalidate()
+        tripTimer = nil
+    }
+    
+    private func updateDisplayTimerString() {
+        let hours = Int(remainingTime) / 3600
+        let minutes = (Int(remainingTime) % 3600) / 60
+        let seconds = Int(remainingTime) % 60
+        
+        if hours > 0 {
+            displayTimerString = String(format: "%02d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            displayTimerString = String(format: "%02d:%02d", minutes, seconds)
+        }
+    }
+    
+    private func tripTimerExpired() {
+        stopTripTimer()
+        
+        // No need to schedule here anymore as it was scheduled proactively
+        
+        // Move to escalation
+        enterEscalation()
+    }
+    
+    private func enterEscalation() {
+        currentState = .escalation
+        escalationGraceRemaining = 15
+        
+        TripLogger.tripEscalationEntered(graceSeconds: escalationGraceRemaining)
+        
+        // Play loudest alarm in foreground
+        playAlarmSound()
+        
+        // Start grace countdown timer
+        graceTimer?.invalidate()
+        graceTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            MainActor.assumeIsolated {
+                if self.escalationGraceRemaining > 1 {
+                    self.escalationGraceRemaining -= 1
+                } else {
+                    self.escalationGraceRemaining = 0
+                    self.gracePeriodExpired()
+                }
+            }
+        }
+    }
+    
+    private func stopGraceTimer() {
+        graceTimer?.invalidate()
+        graceTimer = nil
+    }
+    
+    func extendTripFromEscalation(minutes: Int = 15) {
+        stopGraceTimer()
+        stopAlarmSound()
+        
+        let extensionTime: TimeInterval = TimeInterval(minutes * 60)
+        self.remainingTime = extensionTime
+        self.tripEndTime = Date().addingTimeInterval(extensionTime)
+        self.currentState = .active
+        
+        TripLogger.tripManualExtension(addedMinutes: minutes, newRemainingSeconds: extensionTime)
+        
+        startTripTimer()
+    }
+    
+    private func gracePeriodExpired() {
+        stopGraceTimer()
+        stopAlarmSound()
+        triggerFinalSOS()
+    }
+    
+    private func triggerFinalSOS() {
+        currentState = .sos
+        
+        TripLogger.tripSOSTriggered(
+            emergencyNumber: localEmergencyNumber,
+            contactsCount: contactsManager.savedContacts.count
+        )
+        
+        // Geocode address for emergency script
+        if let loc = locationManager.currentLocation {
+            geocoder.reverseGeocodeLocation(loc) { [weak self] placemarks, error in
+                guard let self = self, let p = placemarks?.first else { return }
+                let street = [p.subThoroughfare, p.thoroughfare, p.locality].compactMap { $0 }.joined(separator: " ")
+                if !street.isEmpty {
+                    self.currentStreetAddress = street
+                }
+            }
+        }
+        
+        // Sirens & Strobes remain OFF by default for user selection
+        // SirenManager.shared.startSiren()
+        // StrobeManager.shared.startStrobe()
+        
+        // Compile emergency info
+        let loc = locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
+        let mapLink = "https://maps.apple.com/?q=\(loc.latitude),\(loc.longitude)"
+        
+        self.smsRecipients = contactsManager.savedContacts.map { $0.phoneNumber }
+        self.smsBody = "EMERGENCY: I may be in danger. My tracking timer expired. My last known location is: \(mapLink)"
+    }
+    
+    func sendEmergencySMS() {
+        self.showSMSComposer = true
+    }
+    
+    var localEmergencyNumber: String {
+        let region = Locale.current.region?.identifier ?? "US"
+        switch region {
+        case "AU":
+            return "000"
+        case "GB", "UK":
+            return "999"
+        case "NZ":
+            return "111"
+        case "JP":
+            return "110"
+        case "IN":
+            return "112"
+        default:
+            return "911"
+        }
+    }
+    
+    func callEmergencyServices() {
+        let number = localEmergencyNumber
+        if let url = URL(string: "tel://\(number)"), UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
+        }
+    }
+    
+    func toggleSiren() {
+        SirenManager.shared.toggleSiren()
+    }
+    
+    func toggleStrobe() {
+        StrobeManager.shared.toggleStrobe()
+    }
+    
+    func disarmSOS() {
+        disarmSOSAndEndTrip()
+    }
+    
+    func disarmSOSAndResumeTrip(additionalMinutes: Int = 15) {
+        SirenManager.shared.stopSiren()
+        StrobeManager.shared.stopStrobe()
+        
+        let extensionSeconds = TimeInterval(additionalMinutes * 60)
+        self.remainingTime = extensionSeconds
+        self.tripEndTime = Date().addingTimeInterval(extensionSeconds)
+        self.currentState = .active
+        
+        startTripTimer()
+    }
+    
+    func disarmSOSAndEndTrip() {
+        SirenManager.shared.stopSiren()
+        StrobeManager.shared.stopStrobe()
+        performTripCleanup()
+        currentState = .idle
+    }
+    
+    // MARK: - Foreground Audio Alarm
+    
+    private func playAlarmSound() {
+        let soundID = settings.selectedSound.systemSoundID
+        
+        // Play once immediately
+        AudioServicesPlayAlertSound(soundID)
+        
+        // Loop every 2 seconds
+        alarmLoopTimer?.invalidate()
+        alarmLoopTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { _ in
+            AudioServicesPlayAlertSound(soundID)
+        }
+    }
+    
+    private func stopAlarmSound() {
+        alarmLoopTimer?.invalidate()
+        alarmLoopTimer = nil
+    }
+    
+    // MARK: - Developer Testing Suite Helpers
+    
+    func startMockTrip() {
+        let mockCoord = CLLocationCoordinate2D(latitude: -33.8732, longitude: 151.2067)
+        selectDestination("Town Hall (Mock)", coordinate: mockCoord)
+        let mockETA = Date().addingTimeInterval(60)
+        startTrip(routeETA: mockETA)
+    }
+    
+    func fastForwardTimer(to seconds: TimeInterval) {
+        guard currentState == .active else { return }
+        let newEndTime = Date().addingTimeInterval(seconds)
+        self.tripEndTime = newEndTime
+        self.remainingTime = max(0, seconds)
+        self.updateDisplayTimerString()
+        self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
+    }
+    
+    func debugTriggerRouteDeviation() {
+        guard currentState == .active else { return }
+        locationManager.isRouteDeviated = true
+        handleRouteDeviationDetected()
+    }
+    
+    func debugTriggerArrival() {
+        guard currentState == .active else { return }
+        showArrivalBanner = true
+        notificationManager.scheduleArrivalReminder()
+    }
+    
+    func debugTriggerDelay(seconds: TimeInterval = 300) {
+        guard currentState == .active else { return }
+        let newETA = (targetETA ?? Date()).addingTimeInterval(seconds)
+        NotificationCenter.default.post(
+            name: .etaDelayed,
+            object: nil,
+            userInfo: ["delay": seconds, "newETA": newETA]
+        )
+    }
+    
+    func debugTriggerImprovement(seconds: TimeInterval = 180) {
+        guard currentState == .active else { return }
+        let newETA = (targetETA ?? Date()).addingTimeInterval(-seconds)
+        NotificationCenter.default.post(
+            name: .etaImproved,
+            object: nil,
+            userInfo: ["improvement": seconds, "newETA": newETA]
+        )
+    }
+    
+    func debugJumpToEscalation() {
+        enterEscalation()
+    }
+    
+    func debugJumpToSOS() {
+        triggerFinalSOS()
+    }
+    
+    func debugSimulateNewRoute() {
+        guard currentState == .active else { return }
+        locationManager.debugSimulateNewRoute()
+    }
+    
+    func debugTriggerUnscheduledStop() {
+        guard currentState == .active else { return }
+        locationManager.isUnscheduledStopDetected = true
+        handleUnscheduledStopDetected()
+    }
+    
+    func debugTriggerInefficientRide() {
+        guard currentState == .active else { return }
+        let details = "Route is +35% longer (13.5km vs 10.0km optimal) and +40% slower (Core ML Flagged - 95% Confidence)."
+        locationManager.isInefficientRideDetected = true
+        locationManager.inefficientRideDetails = details
+        let notif = Notification(name: .inefficientRideDetected, object: nil, userInfo: ["details": details])
+        handleInefficientRideDetected(notif)
+    }
+    
+    func simulateNormalGPXRide() {
+        guard currentState == .active else { return }
+        locationManager.isGPXSimulationActive = true
+        locationManager.initialRouteDistance = 2000
+        locationManager.tripStartTime = Date().addingTimeInterval(-60)
+        let coords = GPXTrajectorySimulator.normalTrajectory
+        locationManager.originalPolyline = MKPolyline(coordinates: coords, count: coords.count)
+        GPXTrajectorySimulator.shared.startSimulation(name: "Normal Trajectory", trajectory: coords) { [weak self] loc in
+            self?.locationManager.handleSimulatedLocation(loc)
+        }
+    }
+    
+    func simulateMaliciousGPXDetour() {
+        guard currentState == .active else { return }
+        locationManager.isGPXSimulationActive = true
+        locationManager.initialRouteDistance = 2000
+        locationManager.tripStartTime = Date().addingTimeInterval(-60)
+        let coords = GPXTrajectorySimulator.normalTrajectory
+        locationManager.originalPolyline = MKPolyline(coordinates: coords, count: coords.count)
+        GPXTrajectorySimulator.shared.startSimulation(name: "Malicious Detour", trajectory: GPXTrajectorySimulator.maliciousDetourTrajectory) { [weak self] loc in
+            self?.locationManager.handleSimulatedLocation(loc)
+        }
+    }
+    
+    func replayCustomGPX(fileURL: URL) {
+        guard currentState == .active else { return }
+        locationManager.isGPXSimulationActive = true
+        let coords = GPXParserService.parse(url: fileURL)
+        guard !coords.isEmpty else { return }
+        
+        if let first = coords.first, let last = coords.last {
+            let startLoc = CLLocation(latitude: first.latitude, longitude: first.longitude)
+            let endLoc = CLLocation(latitude: last.latitude, longitude: last.longitude)
+            let straightLineDist = startLoc.distance(from: endLoc)
+            locationManager.initialRouteDistance = max(1000, straightLineDist * 1.25)
+        } else {
+            locationManager.initialRouteDistance = 2000
+        }
+        
+        locationManager.originalPolyline = MKPolyline(coordinates: coords, count: coords.count)
+        locationManager.tripStartTime = Date().addingTimeInterval(-60)
+        
+        GPXTrajectorySimulator.shared.startSimulation(name: fileURL.lastPathComponent, trajectory: coords) { [weak self] loc in
+            self?.locationManager.handleSimulatedLocation(loc)
+        }
+    }
+}

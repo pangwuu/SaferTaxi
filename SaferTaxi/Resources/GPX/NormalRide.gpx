@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="SaferTaxi" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Normal Ride - Sydney Opera House to Town Hall</name>
+    <trkseg>
+      <trkpt lat="-33.8568" lon="151.2153"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8585" lon="151.2140"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8600" lon="151.2130"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8615" lon="151.2120"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8630" lon="151.2110"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8645" lon="151.2100"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8660" lon="151.2090"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8675" lon="151.2080"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8690" lon="151.2075"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8705" lon="151.2070"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8720" lon="151.2068"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8732" lon="151.2067"><ele>10</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

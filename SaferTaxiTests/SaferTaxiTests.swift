@@ -1,0 +1,655 @@
+import XCTest
+import CoreLocation
+import MapKit
+@testable import SaferTaxi
+
+@MainActor
+final class SaferTaxiTests: XCTestCase {
+    var viewModel: AppViewModel!
+    
+    override func setUp() {
+        super.setUp()
+        UserDefaults.standard.removeObject(forKey: "SaferTaxiSavedContacts")
+        UserDefaults.standard.removeObject(forKey: "SaferTaxiFavorites")
+        UserDefaults.standard.removeObject(forKey: "SaferTaxiHasCompletedOnboarding")
+        
+        viewModel = AppViewModel(
+            locationManager: LocationManager(),
+            notificationManager: NotificationManager(),
+            contactsManager: ContactsManager()
+        )
+    }
+    
+    override func tearDown() {
+        viewModel = nil
+        super.tearDown()
+    }
+    
+    func testInitialState() {
+        XCTAssertEqual(viewModel.currentState, .onboarding)
+    }
+    
+    func testSettingsPersistence() {
+        viewModel.settings.requireBiometricsToEnd = true
+        viewModel.settings.selectedSound = .beacon
+        viewModel.saveSettings()
+        
+        let newViewModel = AppViewModel()
+        XCTAssertTrue(newViewModel.settings.requireBiometricsToEnd)
+        XCTAssertEqual(newViewModel.settings.selectedSound, .beacon)
+    }
+    
+    func testContactsLimit() {
+        let manager = viewModel.contactsManager
+        manager.savedContacts = [] // clear contacts
+        
+        manager.addContact(EmergencyContact(name: "Alice", phoneNumber: "111-222"))
+        manager.addContact(EmergencyContact(name: "Bob", phoneNumber: "333-444"))
+        manager.addContact(EmergencyContact(name: "Charlie", phoneNumber: "555-666"))
+        manager.addContact(EmergencyContact(name: "Dave", phoneNumber: "777-888"))
+        
+        XCTAssertEqual(manager.savedContacts.count, 3)
+    }
+    
+    func testSafetyBuffer() {
+        viewModel.settings.safetyBufferMinutes = 10
+        let routeETA = Date().addingTimeInterval(1800) // 30 mins from now
+        viewModel.selectDestination("Test", coordinate: CLLocationCoordinate2D(latitude: 0, longitude: 0))
+        viewModel.startTrip(routeETA: routeETA)
+        
+        // 30 mins (1800) + 10 mins buffer (600) = 2400 seconds
+        XCTAssertEqual(viewModel.remainingTime, 2400, accuracy: 1.0)
+    }
+    
+    func testRecentDestinations() {
+        viewModel.recentDestinations = []
+        let coord = CLLocationCoordinate2D(latitude: 1.0, longitude: 2.0)
+        viewModel.selectDestination("Work", coordinate: coord)
+        
+        XCTAssertEqual(viewModel.recentDestinations.count, 1)
+        XCTAssertEqual(viewModel.recentDestinations.first?.name, "Work")
+        
+        // Test persistence
+        let newViewModel = AppViewModel()
+        XCTAssertEqual(newViewModel.recentDestinations.count, 1)
+        XCTAssertEqual(newViewModel.recentDestinations.first?.name, "Work")
+    }
+    
+    func testRecentDestinationsLimit() {
+        viewModel.recentDestinations = []
+        for i in 1...10 {
+            viewModel.selectDestination("Place \(i)", coordinate: CLLocationCoordinate2D(latitude: Double(i), longitude: Double(i)))
+        }
+        
+        XCTAssertEqual(viewModel.recentDestinations.count, 5)
+        XCTAssertEqual(viewModel.recentDestinations.first?.name, "Place 10")
+    }
+    
+    func testRouteDeviationDetector_CrossTrackDistance() {
+        // Line segment from (0, 0) to (0, 1) in lat/long
+        var coords = [
+            CLLocationCoordinate2D(latitude: 0.0, longitude: 0.0),
+            CLLocationCoordinate2D(latitude: 0.0, longitude: 1.0)
+        ]
+        let polyline = MKPolyline(coordinates: &coords, count: 2)
+        
+        // Point right on the line segment
+        let pointOnLine = CLLocationCoordinate2D(latitude: 0.0, longitude: 0.5)
+        let distOnLine = RouteDeviationDetector.distance(from: pointOnLine, to: polyline)
+        XCTAssertLessThan(distOnLine, 10.0)
+        
+        // Point 0.02 degrees latitude away (~2200 meters off-route)
+        let pointOffRoute = CLLocationCoordinate2D(latitude: 0.02, longitude: 0.5)
+        let distOffRoute = RouteDeviationDetector.distance(from: pointOffRoute, to: polyline)
+        XCTAssertGreaterThan(distOffRoute, 1000.0)
+    }
+    
+    func testProportionalSafetyBuffer() {
+        // Short trip: 10 mins (600s). 10% = 60s. Settings buffer floor = 5 min (300s).
+        viewModel.settings.safetyBufferMinutes = 5
+        let shortETA = Date().addingTimeInterval(600)
+        viewModel.startTrip(routeETA: shortETA)
+        // 600s travel + 300s buffer = 900s
+        XCTAssertEqual(viewModel.remainingTime, 900, accuracy: 1.0)
+        
+        // Long trip: 90 mins (5400s). 10% = 540s (9 min). Settings buffer floor = 5 min (300s). Max = 9 min (540s).
+        let longETA = Date().addingTimeInterval(5400)
+        viewModel.startTrip(routeETA: longETA)
+        // 5400s travel + 540s buffer = 5940s
+        XCTAssertEqual(viewModel.remainingTime, 5940, accuracy: 1.0)
+    }
+    
+    func testTimerRecoveryOnClearingTraffic() {
+        viewModel.settings.safetyBufferMinutes = 5
+        let routeETA = Date().addingTimeInterval(1200) // 20 mins
+        viewModel.startTrip(routeETA: routeETA)
+        
+        // Simulate traffic delay (+5 min / 300s)
+        viewModel.debugTriggerDelay(seconds: 300)
+        let extendedRemaining = viewModel.remainingTime
+        
+        // Simulate traffic clearing (-3 min / 180s)
+        viewModel.debugTriggerImprovement(seconds: 180)
+        XCTAssertEqual(viewModel.remainingTime, extendedRemaining - 180, accuracy: 2.0)
+    }
+    
+    func testDetourAcceptance() {
+        let routeETA = Date().addingTimeInterval(600)
+        viewModel.startTrip(routeETA: routeETA)
+        
+        // Trigger deviation
+        viewModel.debugTriggerRouteDeviation()
+        XCTAssertTrue(viewModel.showRouteDeviationAlert)
+        XCTAssertTrue(viewModel.locationManager.isRouteDeviated)
+        
+        // Accept detour
+        viewModel.acceptDetour()
+        XCTAssertFalse(viewModel.showRouteDeviationAlert)
+        XCTAssertFalse(viewModel.locationManager.isRouteDeviated)
+    }
+    
+    func testArrivalProximityNotification() {
+        let destCoord = CLLocationCoordinate2D(latitude: -33.8732, longitude: 151.2067)
+        viewModel.selectDestination("Town Hall", coordinate: destCoord)
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        
+        XCTAssertFalse(viewModel.showArrivalBanner)
+        
+        // Simulate location update within 200m
+        let nearLocation = CLLocation(latitude: -33.8730, longitude: 151.2065) // ~30m away
+        viewModel.locationManager.locationManager(CLLocationManager(), didUpdateLocations: [nearLocation])
+        
+        XCTAssertTrue(viewModel.showArrivalBanner)
+    }
+    
+    func testFastForwardTimer() {
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        viewModel.fastForwardTimer(to: 10)
+        
+        XCTAssertEqual(viewModel.remainingTime, 10, accuracy: 1.0)
+    }
+    
+    func testCompleteOnboarding() {
+        XCTAssertEqual(viewModel.currentState, .onboarding)
+        viewModel.completeOnboarding()
+        XCTAssertEqual(viewModel.currentState, .idle)
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: "SaferTaxiHasCompletedOnboarding"))
+    }
+    
+    func testDetermineInitialStateWithContacts() {
+        let manager = viewModel.contactsManager
+        manager.addContact(EmergencyContact(name: "Test", phoneNumber: "1234567890"))
+        
+        let newVM = AppViewModel()
+        XCTAssertEqual(newVM.currentState, .idle)
+    }
+    
+    func testPerformTripCleanup() {
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        XCTAssertEqual(viewModel.currentState, .active)
+        
+        viewModel.performTripCleanup()
+        XCTAssertEqual(viewModel.currentState, .idle)
+        XCTAssertNil(viewModel.locationManager.destinationCoordinate)
+        XCTAssertFalse(viewModel.showArrivalBanner)
+    }
+    
+    func testManualSOSTransition() {
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        viewModel.manualSOS()
+        
+        XCTAssertEqual(viewModel.currentState, .sos)
+        XCTAssertTrue(viewModel.showSMSComposer)
+    }
+    
+    func testExtendTripManually() {
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        let initialRemaining = viewModel.remainingTime
+        
+        viewModel.extendTripManually(minutes: 10)
+        XCTAssertEqual(viewModel.remainingTime, initialRemaining + 600, accuracy: 1.0)
+        XCTAssertTrue(viewModel.showUndoToast)
+        XCTAssertEqual(viewModel.lastManualExtensionSeconds, 600)
+    }
+    
+    func testUndoLastTripExtension() {
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        let initialRemaining = viewModel.remainingTime
+        
+        viewModel.extendTripManually(minutes: 10)
+        XCTAssertTrue(viewModel.showUndoToast)
+        
+        viewModel.undoLastTripExtension()
+        XCTAssertEqual(viewModel.remainingTime, initialRemaining, accuracy: 1.0)
+        XCTAssertFalse(viewModel.showUndoToast)
+        XCTAssertNil(viewModel.lastManualExtensionSeconds)
+    }
+    
+    func testEscalationFromExpiredTimer() {
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        viewModel.debugJumpToEscalation()
+        
+        XCTAssertEqual(viewModel.currentState, .escalation)
+        XCTAssertEqual(viewModel.escalationGraceRemaining, 15)
+    }
+    
+    func testExtendTripFromEscalation() {
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        viewModel.debugJumpToEscalation()
+        XCTAssertEqual(viewModel.currentState, .escalation)
+        
+        viewModel.extendTripFromEscalation()
+        XCTAssertEqual(viewModel.currentState, .active)
+        XCTAssertEqual(viewModel.remainingTime, 900, accuracy: 1.0)
+    }
+    
+    func testCumulativeETAExtensionCap() {
+        viewModel.settings.safetyBufferMinutes = 5
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        
+        viewModel.debugTriggerDelay(seconds: 1200)
+        let rem1 = viewModel.remainingTime
+        
+        viewModel.debugTriggerDelay(seconds: 1200)
+        let rem2 = viewModel.remainingTime
+        XCTAssertEqual(rem2 - rem1, 600, accuracy: 2.0)
+    }
+    
+    func testFavoritesAddAndRemove() {
+        let fav = FavoriteDestination(name: "Home", latitude: -33.8688, longitude: 151.2093, iconName: "house.fill")
+        viewModel.addFavoriteDestination(fav)
+        
+        XCTAssertEqual(viewModel.favoriteDestinations.count, 1)
+        XCTAssertEqual(viewModel.favoriteDestinations.first?.name, "Home")
+        
+        viewModel.removeFavoriteDestination(id: fav.id)
+        XCTAssertEqual(viewModel.favoriteDestinations.count, 0)
+    }
+    
+    func testContactPhoneSanitization() {
+        let manager = viewModel.contactsManager
+        manager.savedContacts = []
+        
+        manager.addContact(EmergencyContact(name: "Alice", phoneNumber: "(555) 123-4567"))
+        XCTAssertEqual(manager.savedContacts.first?.phoneNumber, "5551234567")
+    }
+    
+    func testContactDuplicatePrevention() {
+        let manager = viewModel.contactsManager
+        manager.savedContacts = []
+        
+        manager.addContact(EmergencyContact(name: "Alice 1", phoneNumber: "5551234567"))
+        manager.addContact(EmergencyContact(name: "Alice 2", phoneNumber: "(555) 123-4567"))
+        
+        XCTAssertEqual(manager.savedContacts.count, 1)
+    }
+    
+    func testDisplayTimerStringFormatting() {
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
+        
+        viewModel.currentState = .active // explicitly force state
+        viewModel.fastForwardTimer(to: 90)
+        XCTAssertEqual(viewModel.displayTimerString, "01:30")
+        
+        viewModel.fastForwardTimer(to: 3661)
+        XCTAssertEqual(viewModel.displayTimerString, "01:01:01")
+        
+        viewModel.fastForwardTimer(to: 0)
+        XCTAssertEqual(viewModel.displayTimerString, "00:00")
+    }
+    
+    func testRouteDeviationDetector_SinglePointPolyline() {
+        var coords = [CLLocationCoordinate2D(latitude: 0.0, longitude: 0.0)]
+        let polyline = MKPolyline(coordinates: &coords, count: 1)
+        let dist = RouteDeviationDetector.distance(from: CLLocationCoordinate2D(latitude: 1.0, longitude: 1.0), to: polyline)
+        XCTAssertEqual(dist, 0.0)
+    }
+    
+    func testRouteCorridorSettingsAndHistory() {
+        XCTAssertTrue(viewModel.settings.showRouteCorridorAndHistory)
+        XCTAssertTrue(viewModel.locationManager.routeHistory.isEmpty)
+        XCTAssertEqual(viewModel.locationManager.currentOffRouteDistance, 0)
+        
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(300))
+        XCTAssertTrue(viewModel.locationManager.routeHistory.isEmpty)
+        
+        viewModel.performTripCleanup()
+        XCTAssertTrue(viewModel.locationManager.routeHistory.isEmpty)
+    }
+    
+    func testDebugSimulateNewRoute() {
+        viewModel.startMockTrip()
+        XCTAssertEqual(viewModel.currentState, .active)
+        
+        let initialHistoryCount = viewModel.locationManager.routeHistory.count
+        viewModel.debugSimulateNewRoute()
+        
+        // If currentRoute existed, it gets pushed to routeHistory
+        if viewModel.locationManager.currentRoute != nil {
+            XCTAssertGreaterThanOrEqual(viewModel.locationManager.routeHistory.count, initialHistoryCount)
+        }
+    }
+    
+    func testUnscheduledStopDetection() {
+        viewModel.startMockTrip()
+        XCTAssertFalse(viewModel.showUnscheduledStopBanner)
+        
+        viewModel.debugTriggerUnscheduledStop()
+        XCTAssertTrue(viewModel.showUnscheduledStopBanner)
+        XCTAssertTrue(viewModel.locationManager.isUnscheduledStopDetected)
+        
+        viewModel.performTripCleanup()
+        XCTAssertFalse(viewModel.showUnscheduledStopBanner)
+        XCTAssertFalse(viewModel.locationManager.isUnscheduledStopDetected)
+    }
+    
+    func testRideEfficiencyDetector() {
+        let polyline: [CLLocationCoordinate2D] = [
+            CLLocationCoordinate2D(latitude: 41.1496, longitude: -8.6109),
+            CLLocationCoordinate2D(latitude: 41.1400, longitude: -8.5500),
+            CLLocationCoordinate2D(latitude: 41.1700, longitude: -8.5900)
+        ]
+        
+        let result = RideEfficiencyDetector.evaluate(
+            currentPolyline: polyline,
+            cumulativeDistanceMeters: 14000,
+            initialRouteDistanceMeters: 10000,
+            elapsedTimeSeconds: 1400,
+            initialTravelTimeSeconds: 1000,
+            isTrafficDelayed: false,
+            currentOffRouteDistanceMeters: 100
+        )
+        
+        XCTAssertTrue(result.isInefficient)
+        XCTAssertEqual(result.distanceExcessPercent, 40)
+        XCTAssertEqual(result.durationExcessPercent, 40)
+        XCTAssertGreaterThan(result.anomalyScore, 0.0)
+    }
+    
+    func testRideEfficiencyProgressGate() {
+        let polyline: [CLLocationCoordinate2D] = [
+            CLLocationCoordinate2D(latitude: 41.1496, longitude: -8.6109),
+            CLLocationCoordinate2D(latitude: 41.1400, longitude: -8.5500)
+        ]
+        
+        // Under 25% trip progress & < 500m -> must return isInefficient: false (ignores early U-turns/driveways)
+        let earlyResult = RideEfficiencyDetector.evaluate(
+            currentPolyline: polyline,
+            cumulativeDistanceMeters: 200,
+            initialRouteDistanceMeters: 10000,
+            elapsedTimeSeconds: 50,
+            initialTravelTimeSeconds: 1000,
+            isTrafficDelayed: false,
+            currentOffRouteDistanceMeters: 100
+        )
+        
+        XCTAssertFalse(earlyResult.isInefficient)
+    }
+    
+    func testInefficientRideDetection() {
+        viewModel.startMockTrip()
+        XCTAssertFalse(viewModel.showInefficientRideBanner)
+        
+        viewModel.debugTriggerInefficientRide()
+        XCTAssertTrue(viewModel.showInefficientRideBanner)
+        XCTAssertTrue(viewModel.locationManager.isInefficientRideDetected)
+        
+        viewModel.performTripCleanup()
+        XCTAssertFalse(viewModel.showInefficientRideBanner)
+    }
+    
+    func testGPXParserService() {
+        let xmlString = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.1" creator="SaferTaxiTest">
+          <trk><trkseg>
+            <trkpt lat="-33.8568" lon="151.2153"/>
+            <trkpt lat="-33.8732" lon="151.2067"/>
+          </trkseg></trk>
+        </gpx>
+        """
+        guard let data = xmlString.data(using: .utf8) else {
+            XCTFail("Failed to convert XML string to data")
+            return
+        }
+        let coords = GPXParserService.parse(data: data)
+        XCTAssertEqual(coords.count, 2)
+        XCTAssertEqual(coords.first?.latitude, -33.8568)
+        XCTAssertEqual(coords.last?.longitude, 151.2067)
+    }
+    
+    func testTunnelGPSOutageResilience() {
+        viewModel.startMockTrip()
+        
+        // Feed coordinates up to tunnel entrance
+        let p1 = CLLocation(latitude: -33.8568, longitude: 151.2153)
+        viewModel.locationManager.locationManager(CLLocationManager(), didUpdateLocations: [p1])
+        
+        // Simulate 60-second gap in GPS signal (no updates arriving)
+        // Verify trip remains active and state does not crash or fire false anomaly
+        XCTAssertEqual(viewModel.currentState, .active)
+        XCTAssertFalse(viewModel.showInefficientRideBanner)
+        
+        // Feed post-tunnel exit coordinate
+        let p2 = CLLocation(latitude: -33.8732, longitude: 151.2067)
+        viewModel.locationManager.locationManager(CLLocationManager(), didUpdateLocations: [p2])
+        
+        XCTAssertEqual(viewModel.currentState, .active)
+        viewModel.performTripCleanup()
+    }
+    
+    func testGPSJitterNoiseResilience() {
+        let cleanPoints: [CLLocationCoordinate2D] = [
+            CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153),
+            CLLocationCoordinate2D(latitude: -33.8585, longitude: 151.2140),
+            CLLocationCoordinate2D(latitude: -33.8600, longitude: 151.2130)
+        ]
+        
+        // Inject random 50m jitter noise
+        let jitteredPoints = cleanPoints.map { pt -> CLLocationCoordinate2D in
+            let jitterLat = pt.latitude + (Double.random(in: -0.0003...0.0003))
+            let jitterLon = pt.longitude + (Double.random(in: -0.0003...0.0003))
+            return CLLocationCoordinate2D(latitude: jitterLat, longitude: jitterLon)
+        }
+        
+        let result = RideEfficiencyDetector.evaluate(
+            currentPolyline: jitteredPoints,
+            cumulativeDistanceMeters: 300,
+            initialRouteDistanceMeters: 10000,
+            elapsedTimeSeconds: 30,
+            initialTravelTimeSeconds: 1000,
+            isTrafficDelayed: false,
+            currentOffRouteDistanceMeters: 10
+        )
+        
+        // Under progress gate and normal jitter -> must return false (no false alarms)
+        XCTAssertFalse(result.isInefficient)
+    }
+    
+    func testSirenAndStrobeManagers() {
+        let siren = SirenManager.shared
+        let strobe = StrobeManager.shared
+        
+        siren.stopSiren()
+        strobe.stopStrobe()
+        XCTAssertFalse(siren.isPlaying)
+        XCTAssertFalse(strobe.isStrobeActive)
+        
+        siren.toggleSiren()
+        strobe.toggleStrobe()
+        XCTAssertTrue(siren.isPlaying)
+        XCTAssertTrue(strobe.isStrobeActive)
+        
+        siren.stopSiren()
+        strobe.stopStrobe()
+        XCTAssertFalse(siren.isPlaying)
+        XCTAssertFalse(strobe.isStrobeActive)
+    }
+    
+    func testLicensePlateSchemaEngine() {
+        // Normalization & Optical Correction
+        let raw = " 7X-Y Z 89 "
+        let normalized = LicensePlateSchemaEngine.normalize(rawText: raw)
+        XCTAssertEqual(normalized, "7XYZ89")
+        
+        // Exact Match
+        let matchResult = LicensePlateSchemaEngine.evaluate(candidates: ["7XYZ89"], expectedPlate: "7XYZ89")
+        if case .exactMatch(let plate) = matchResult.status {
+            XCTAssertEqual(plate, "7XYZ89")
+        } else {
+            XCTFail("Expected exactMatch status")
+        }
+        
+        // Commercial Taxi Medallion Check (NSW AU)
+        let taxiResult = LicensePlateSchemaEngine.evaluate(candidates: ["T12345"], expectedPlate: nil)
+        if case .commercialTaxiDetected(let plate, let region) = taxiResult.status {
+            XCTAssertEqual(plate, "T12345")
+            XCTAssertTrue(region.contains("NSW"))
+        } else {
+            XCTFail("Expected commercialTaxiDetected status")
+        }
+    }
+    
+    func testSOSViewFlowDoesNotForceSMSComposer() {
+        viewModel.startMockTrip()
+        viewModel.manualSOS()
+        
+        XCTAssertEqual(viewModel.currentState, .sos)
+        XCTAssertFalse(viewModel.showSMSComposer, "SOS mode must not automatically force showSMSComposer sheet over SOSView")
+        XCTAssertFalse(viewModel.isSirenActive, "Siren should be OFF by default on SOS entry")
+        XCTAssertFalse(viewModel.isStrobeActive, "Strobe should be OFF by default on SOS entry")
+        XCTAssertFalse(viewModel.localEmergencyNumber.isEmpty, "Local emergency number must be resolved dynamically")
+        
+        viewModel.sendEmergencySMS()
+        XCTAssertTrue(viewModel.showSMSComposer, "Manual trigger of sendEmergencySMS must open composer sheet")
+    }
+    
+    func testSimulateMaliciousGPXDetourSetup() {
+        viewModel.startMockTrip()
+        viewModel.simulateMaliciousGPXDetour()
+        
+        XCTAssertEqual(viewModel.locationManager.initialRouteDistance, 2000)
+        XCTAssertNotNil(viewModel.locationManager.tripStartTime)
+        XCTAssertNotNil(viewModel.locationManager.originalPolyline, "Original polyline must be locked for dual-route architecture")
+    }
+    
+    func testExtendTripManually_CustomMinutes() {
+        viewModel.startMockTrip()
+        let initialRemaining = viewModel.remainingTime
+        
+        viewModel.extendTripManually(minutes: 42)
+        XCTAssertEqual(viewModel.remainingTime, initialRemaining + (42 * 60), accuracy: 2.0)
+        XCTAssertTrue(viewModel.showUndoToast)
+    }
+    
+    func testDisarmSOSOptions_ResumeAndEnd() {
+        // 1. Test Resume
+        viewModel.startMockTrip()
+        viewModel.manualSOS()
+        XCTAssertEqual(viewModel.currentState, .sos)
+        
+        viewModel.disarmSOSAndResumeTrip(additionalMinutes: 20)
+        XCTAssertEqual(viewModel.currentState, .active)
+        XCTAssertEqual(viewModel.remainingTime, 1200, accuracy: 2.0)
+        
+        // 2. Test End Trip
+        viewModel.manualSOS()
+        XCTAssertEqual(viewModel.currentState, .sos)
+        
+        viewModel.disarmSOSAndEndTrip()
+        XCTAssertEqual(viewModel.currentState, .idle)
+    }
+    
+    func testTripLoggerExecution() {
+        TripLogger.gpxLoaded(name: "Test.gpx", trackpointCount: 10)
+        TripLogger.gpxStep(index: 0, total: 10, coordinate: CLLocationCoordinate2D(latitude: -33.85, longitude: 151.21), speedKmh: 42.0)
+        TripLogger.gpxFinished()
+        TripLogger.gpsUpdate(coordinate: CLLocationCoordinate2D(latitude: -33.85, longitude: 151.21), speedKmh: 42.0, cumulativeDistMeters: 1000, initialRouteDistMeters: 2000)
+        TripLogger.efficiencyEvaluation(distRatio: 1.4, durRatio: 1.3, sinuosity: 1.5, isCoreMLAnomalous: true, confidencePercent: 95, isHeuristicTrigger: true, consecutiveAnomalyPings: 3, isAlertFired: true)
+        TripLogger.deviationUpdate(offRouteMeters: 1200, isMovingAway: true, deviationSeconds: 45, isAlertFired: true)
+    }
+    
+    func testGPXSuite_16ScenariosEvaluation() {
+        let gpxDir = URL(fileURLWithPath: NSString(string: "~/Desktop/gpx_tests/").expandingTildeInPath)
+        guard FileManager.default.fileExists(atPath: gpxDir.path) else { return }
+        
+        // 1. Category A: Scam & Traffic Congestion
+        let scamFiles = [
+            ("A1_scam_detour_trigger.gpx", true, false),
+            ("A2_scam_borderline_no_trigger.gpx", false, false),
+            ("A3_gate_early_wiggle_no_trigger.gpx", false, false),
+            ("A4_scam_circular_loop_trigger.gpx", true, false),
+            ("A5_traffic_congestion_no_trigger.gpx", false, true) // traffic delay suppresses scam alert
+        ]
+        
+        for (filename, shouldTrigger, isTrafficDelayed) in scamFiles {
+            let fileURL = gpxDir.appendingPathComponent(filename)
+            guard FileManager.default.fileExists(atPath: fileURL.path) else { continue }
+            
+            let coords = GPXParserService.parse(url: fileURL)
+            XCTAssertGreaterThan(coords.count, 5, "File \(filename) must contain trackpoints")
+            
+            let totalDistMeters = Double(coords.count) * 10.0
+            let elapsedSeconds = Double(coords.count) * 1.0
+            
+            let eval = RideEfficiencyDetector.evaluate(
+                currentPolyline: coords,
+                cumulativeDistanceMeters: totalDistMeters,
+                initialRouteDistanceMeters: 2000.0,
+                elapsedTimeSeconds: elapsedSeconds,
+                initialTravelTimeSeconds: 160.0,
+                isTrafficDelayed: isTrafficDelayed,
+                currentOffRouteDistanceMeters: 0
+            )
+            
+            if shouldTrigger {
+                XCTAssertTrue(eval.isInefficient, "Expected \(filename) to trigger scam alert")
+            } else {
+                XCTAssertFalse(eval.isInefficient, "Expected \(filename) to NOT trigger scam alert")
+            }
+        }
+        
+        // 2. Category B: Route Deviation
+        let baselineStart = CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153)
+        let baselineEnd = CLLocationCoordinate2D(latitude: -33.8732, longitude: 151.2067)
+        var baselineCoords = [baselineStart, baselineEnd]
+        let baselinePolyline = MKPolyline(coordinates: &baselineCoords, count: 2)
+        
+        let fileB4URL = gpxDir.appendingPathComponent("B4_highway_divergence_trigger.gpx")
+        if FileManager.default.fileExists(atPath: fileB4URL.path) {
+            let coordsB4 = GPXParserService.parse(url: fileB4URL)
+            if let lastCoord = coordsB4.last {
+                let offRouteDist = RouteDeviationDetector.distance(from: lastCoord, to: baselinePolyline)
+                XCTAssertGreaterThan(offRouteDist, 1000.0, "Highway divergence must be >1000m off-route")
+            }
+        }
+    }
+    
+    func testLiveSimulation_LocationManagerEndToEnd() {
+        let lm = LocationManager()
+        lm.destinationCoordinate = CLLocationCoordinate2D(latitude: -33.8732, longitude: 151.2067)
+        lm.initialRouteDistance = 2000.0
+        lm.initialExpectedTravelTime = 300.0
+        lm.isGPXSimulationActive = true
+        
+        // Feed 10 normal coordinates along the path
+        for i in 0..<10 {
+            let lat = -33.8568 - (Double(i) * 0.001)
+            let lon = 151.2153 - (Double(i) * 0.0005)
+            let loc = CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+                altitude: 10,
+                horizontalAccuracy: 5,
+                verticalAccuracy: 5,
+                course: 180,
+                speed: 12.0,
+                timestamp: Date()
+            )
+            lm.handleSimulatedLocation(loc)
+        }
+        
+        XCTAssertGreaterThan(lm.cumulativeDistanceTraveled, 500.0, "Distance must accumulate cleanly during simulated replay")
+        XCTAssertFalse(lm.isInefficientRideDetected, "Normal trajectory must not trigger efficiency alerts")
+        XCTAssertFalse(lm.isRouteDeviated, "Normal trajectory must not trigger deviation alerts")
+    }
+}

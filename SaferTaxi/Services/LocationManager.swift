@@ -1,0 +1,501 @@
+import Foundation
+import CoreLocation
+import MapKit
+import Observation
+
+@Observable
+class LocationManager: NSObject, CLLocationManagerDelegate {
+    private let locationManager = CLLocationManager()
+    
+    var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    var currentLocation: CLLocation?
+    
+    // Active trip routing details
+    var destinationCoordinate: CLLocationCoordinate2D? {
+        didSet {
+            consecutiveRouteFailures = 0
+            hasNotifiedArrival = false
+            initialExpectedTravelTime = nil
+            isRouteDeviated = false
+            deviationStartTime = nil
+            lastDistanceToDestination = nil
+            routeHistory = []
+            currentOffRouteDistance = 0
+            stationaryStartTime = nil
+            isUnscheduledStopDetected = false
+            cumulativeDistanceTraveled = 0
+            lastLocationForDistance = nil
+            isInefficientRideDetected = false
+            inefficientRideDetails = ""
+            initialRouteDistance = 0
+            tripStartTime = nil
+            currentGPSPolyline = []
+            consecutiveAnomalyPings = 0
+        }
+    }
+    var currentRoute: MKRoute?
+    var routeHistory: [MKRoute] = []
+    var currentOffRouteDistance: CLLocationDistance = 0
+    var initialETA: Date?
+    var currentETA: Date?
+    var isCalculatingRoute = false
+    var routeError: String? = nil
+    
+    // Toll-free route support
+    var tollFreeRoute: MKRoute?
+    var tollFreeETA: Date?
+    
+    // Route calculation retry tracking
+    var consecutiveRouteFailures: Int = 0
+    let maxRouteRetries: Int = 3
+    
+    // Arrival proximity tracking
+    var hasNotifiedArrival: Bool = false
+    
+    // Route deviation tracking
+    var isRouteDeviated: Bool = false
+    var deviationStartTime: Date? = nil
+    private var lastDistanceToDestination: CLLocationDistance? = nil
+    
+    // Unscheduled stop tracking
+    var stationaryStartTime: Date? = nil
+    var isUnscheduledStopDetected: Bool = false
+    
+    // Inefficient ride / fare scam tracking
+    var cumulativeDistanceTraveled: CLLocationDistance = 0
+    private var lastLocationForDistance: CLLocation? = nil
+    var isInefficientRideDetected: Bool = false
+    var inefficientRideDetails: String = ""
+    var initialRouteDistance: CLLocationDistance = 0
+    var tripStartTime: Date? = nil
+    var currentGPSPolyline: [CLLocationCoordinate2D] = []
+    var consecutiveAnomalyPings: Int = 0
+    
+    // Locked Baseline Route (Does not change on recalculation)
+    var originalRoute: MKRoute? = nil
+    var originalPolyline: MKPolyline? = nil
+    
+    var isLocationAvailable: Bool {
+        authorizationStatus != .denied && authorizationStatus != .restricted && currentLocation != nil
+    }
+    
+    override init() {
+        super.init()
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        locationManager.allowsBackgroundLocationUpdates = true
+        locationManager.showsBackgroundLocationIndicator = true
+        locationManager.pausesLocationUpdatesAutomatically = false
+        self.authorizationStatus = locationManager.authorizationStatus
+        
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(refreshAuthorizationStatus),
+            name: UIApplication.willEnterForegroundNotification,
+            object: nil
+        )
+    }
+    
+    @objc func refreshAuthorizationStatus() {
+        DispatchQueue.main.async {
+            self.authorizationStatus = self.locationManager.authorizationStatus
+            if self.authorizationStatus == .authorizedAlways || self.authorizationStatus == .authorizedWhenInUse {
+                self.locationManager.startUpdatingLocation()
+            }
+        }
+    }
+    
+    func requestPermissions() {
+        if authorizationStatus == .notDetermined {
+            locationManager.requestAlwaysAuthorization()
+        } else if authorizationStatus == .authorizedWhenInUse || authorizationStatus == .denied || authorizationStatus == .restricted {
+            openAppSettings()
+        }
+    }
+    
+    func openAppSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString), UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
+        }
+    }
+    
+    func startUpdatingLocation() {
+        locationManager.startUpdatingLocation()
+    }
+    
+    func stopUpdatingLocation() {
+        locationManager.stopUpdatingLocation()
+        resetTripState()
+    }
+    
+    func resetTripState() {
+        currentGPSPolyline = []
+        cumulativeDistanceTraveled = 0
+        currentOffRouteDistance = 0
+        initialRouteDistance = 0
+        tripStartTime = nil
+        stationaryStartTime = nil
+        isUnscheduledStopDetected = false
+        deviationStartTime = nil
+        isRouteDeviated = false
+        consecutiveAnomalyPings = 0
+        isInefficientRideDetected = false
+        inefficientRideDetails = ""
+        hasNotifiedArrival = false
+        lastExpectedTravelTime = nil
+        initialExpectedTravelTime = nil
+        initialETA = nil
+        lastRecalculationTime = Date.distantPast
+        originalRoute = nil
+        originalPolyline = nil
+        isGPXSimulationActive = false
+    }
+    
+    var isGPXSimulationActive: Bool = false
+    
+    // CLLocationManagerDelegate
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        refreshAuthorizationStatus()
+    }
+    
+    func handleSimulatedLocation(_ location: CLLocation) {
+        processLocationUpdate(location)
+    }
+    
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard !isGPXSimulationActive else { return } // Prevent physical GPS from clashing with GPX simulation
+        guard let location = locations.last else { return }
+        processLocationUpdate(location)
+    }
+    
+    private func processLocationUpdate(_ location: CLLocation) {
+        self.currentLocation = location
+        
+        if let dest = destinationCoordinate {
+            let destLocation = CLLocation(latitude: dest.latitude, longitude: dest.longitude)
+            if !hasNotifiedArrival {
+                if location.distance(from: destLocation) <= 200 {
+                    hasNotifiedArrival = true
+                    NotificationCenter.default.post(name: .arrivedAtDestination, object: nil)
+                }
+            }
+            
+            // Accumulate actual driving distance & polyline
+            if let last = lastLocationForDistance {
+                let delta = location.distance(from: last)
+                if delta > 1 && delta < 600 {
+                    cumulativeDistanceTraveled += delta
+                    currentGPSPolyline.append(location.coordinate)
+                }
+            } else {
+                currentGPSPolyline.append(location.coordinate)
+            }
+            lastLocationForDistance = location
+            
+            if tripStartTime == nil {
+                tripStartTime = Date()
+            }
+            
+            // Track initial optimal distance if set
+            if initialRouteDistance == 0 {
+                initialRouteDistance = currentRoute?.distance ?? 2000.0
+            }
+            
+            // Log GPS Location Telemetry
+            let speedKmh = location.speed > 0 ? location.speed * 3.6 : 0.0
+            TripLogger.gpsUpdate(
+                coordinate: location.coordinate,
+                speedKmh: speedKmh,
+                cumulativeDistMeters: cumulativeDistanceTraveled,
+                initialRouteDistMeters: initialRouteDistance
+            )
+            
+            // Evaluate Core ML & Heuristic Efficiency
+            if initialRouteDistance > 100, let startTime = tripStartTime {
+                let elapsedTime = Date().timeIntervalSince(startTime)
+                let initialTime = initialExpectedTravelTime ?? currentRoute?.expectedTravelTime ?? 600
+                
+                let eval = RideEfficiencyDetector.evaluate(
+                    currentPolyline: currentGPSPolyline,
+                    cumulativeDistanceMeters: cumulativeDistanceTraveled,
+                    initialRouteDistanceMeters: initialRouteDistance,
+                    elapsedTimeSeconds: elapsedTime,
+                    initialTravelTimeSeconds: initialTime,
+                    isTrafficDelayed: false,
+                    currentOffRouteDistanceMeters: currentOffRouteDistance
+                )
+                
+                var willFireScamAlert = false
+                if eval.isInefficient {
+                    consecutiveAnomalyPings += 1
+                    if consecutiveAnomalyPings >= 3 && !isInefficientRideDetected {
+                        willFireScamAlert = true
+                        isInefficientRideDetected = true
+                        inefficientRideDetails = eval.detailsMessage
+                        NotificationCenter.default.post(
+                            name: .inefficientRideDetected,
+                            object: nil,
+                            userInfo: ["details": eval.detailsMessage]
+                        )
+                    }
+                } else {
+                    consecutiveAnomalyPings = max(0, consecutiveAnomalyPings - 1)
+                }
+                
+                let actualKm = cumulativeDistanceTraveled / 1000.0
+                let expectedKm = max(0.1, initialRouteDistance / 1000.0)
+                let elapsedMin = elapsedTime / 60.0
+                let expectedMin = max(0.5, initialTime / 60.0)
+                
+                TripLogger.efficiencyEvaluation(
+                    distRatio: actualKm / expectedKm,
+                    durRatio: elapsedMin / expectedMin,
+                    sinuosity: eval.sinuosity,
+                    isCoreMLAnomalous: eval.isCoreMLAnomalous,
+                    confidencePercent: Int(eval.detourProbability * 100),
+                    isHeuristicTrigger: eval.isInefficient,
+                    consecutiveAnomalyPings: consecutiveAnomalyPings,
+                    isAlertFired: willFireScamAlert
+                )
+            }
+            
+            // Route deviation spatial checks against LOCKED original baseline polyline
+            if let polyline = originalPolyline ?? originalRoute?.polyline ?? currentRoute?.polyline {
+                currentOffRouteDistance = RouteDeviationDetector.distance(from: location.coordinate, to: polyline)
+            } else {
+                currentOffRouteDistance = 0
+            }
+            
+            // Unscheduled stop tracking (speed < 5 km/h for 3 mins continuous when >200m from destination)
+            let distToDest = location.distance(from: destLocation)
+            if speedKmh < 5.0 && distToDest > 200 {
+                if stationaryStartTime == nil {
+                    stationaryStartTime = Date()
+                } else if let startTime = stationaryStartTime, Date().timeIntervalSince(startTime) >= 180 {
+                    if !isUnscheduledStopDetected {
+                        isUnscheduledStopDetected = true
+                        NotificationCenter.default.post(name: .unscheduledStopDetected, object: nil)
+                    }
+                }
+            } else {
+                stationaryStartTime = nil
+                isUnscheduledStopDetected = false
+            }
+            
+            if speedKmh >= 20.0, let _ = currentRoute {
+                let offRouteDist = currentOffRouteDistance
+                let currentDistToDest = location.distance(from: destLocation)
+                let isMovingAway = lastDistanceToDestination != nil && currentDistToDest > (lastDistanceToDestination! + 100)
+                lastDistanceToDestination = currentDistToDest
+                
+                var willFireDeviationAlert = false
+                var deviationSeconds = 0
+                if offRouteDist > 1000 || isMovingAway {
+                    if deviationStartTime == nil {
+                        deviationStartTime = Date()
+                    } else if let startTime = deviationStartTime {
+                        deviationSeconds = Int(Date().timeIntervalSince(startTime))
+                        if deviationSeconds >= 45 && !isRouteDeviated {
+                            willFireDeviationAlert = true
+                            isRouteDeviated = true
+                            NotificationCenter.default.post(name: .routeDeviationDetected, object: nil)
+                        }
+                    }
+                } else {
+                    deviationStartTime = nil
+                }
+                
+                if offRouteDist > 100 {
+                    TripLogger.deviationUpdate(
+                        offRouteMeters: offRouteDist,
+                        isMovingAway: isMovingAway,
+                        deviationSeconds: deviationSeconds,
+                        isAlertFired: willFireDeviationAlert
+                    )
+                }
+            } else {
+                deviationStartTime = nil
+            }
+            
+            recalculateRouteAndETA()
+        }
+    }
+    
+    func calculateRoute(to destination: CLLocationCoordinate2D, avoidTolls: Bool = false, completion: @escaping (MKRoute?, Date?, Error?) -> Void) {
+        let currentLoc = currentLocation ?? CLLocation(latitude: -33.8688, longitude: 151.2093)
+        
+        if !avoidTolls {
+            isCalculatingRoute = true
+        }
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: currentLoc.coordinate))
+        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
+        request.transportType = .automobile
+        if avoidTolls {
+            if #available(iOS 18.0, *) {
+                request.tollPreference = .avoid
+            }
+            // On iOS 17, we still request the route but can't filter tolls via API.
+            // The route will be the same as the default — UI will hide the option
+            // if both ETAs match.
+        }
+        
+        let directions = MKDirections(request: request)
+        directions.calculate { [weak self] response, error in
+            guard let self = self else { return }
+            DispatchQueue.main.async {
+                if !avoidTolls {
+                    self.isCalculatingRoute = false
+                }
+                
+                if let route = response?.routes.first {
+                    let eta = Date().addingTimeInterval(route.expectedTravelTime)
+                    completion(route, eta, nil)
+                } else {
+                    completion(nil, nil, error ?? NSError(domain: "LocationManager", code: -2, userInfo: [NSLocalizedDescriptionKey: "No routes found"]))
+                }
+            }
+        }
+    }
+    
+    private var lastRecalculationTime = Date.distantPast
+    private var lastExpectedTravelTime: TimeInterval?
+    private var initialExpectedTravelTime: TimeInterval?
+    
+    var etaDelayThreshold: TimeInterval = 60
+    
+    func recalculateRouteAndETA(force: Bool = false) {
+        guard let dest = destinationCoordinate else { return }
+        if !force && consecutiveRouteFailures >= maxRouteRetries {
+            return
+        }
+        if !force && currentETA != nil && Date().timeIntervalSince(lastRecalculationTime) < 30 {
+            return
+        }
+        lastRecalculationTime = Date()
+        
+        // Default route
+        calculateRoute(to: dest) { [weak self] route, eta, error in
+            guard let self = self else { return }
+            if let route = route, let eta = eta {
+                if let oldRoute = self.currentRoute, oldRoute !== route {
+                    if !self.routeHistory.contains(where: { $0 === oldRoute }) {
+                        self.routeHistory.append(oldRoute)
+                    }
+                }
+                if self.originalRoute == nil {
+                    self.originalRoute = route
+                    self.originalPolyline = route.polyline
+                    self.initialRouteDistance = route.distance
+                }
+                self.currentRoute = route
+                self.routeError = nil
+                self.consecutiveRouteFailures = 0
+                
+                // Compare remaining expected driving duration to detect ACTUAL traffic delays
+                var didFireIncremental = false
+                if let prevTravelTime = self.lastExpectedTravelTime, route.expectedTravelTime > prevTravelTime + self.etaDelayThreshold {
+                    let durationIncrease = route.expectedTravelTime - prevTravelTime
+                    didFireIncremental = true
+                    NotificationCenter.default.post(
+                        name: .etaDelayed,
+                        object: nil,
+                        userInfo: ["delay": durationIncrease, "newETA": eta]
+                    )
+                }
+                
+                // Cumulative drift check (2x threshold)
+                if !didFireIncremental,
+                   let initial = self.initialExpectedTravelTime,
+                   route.expectedTravelTime > initial + (self.etaDelayThreshold * 2) {
+                    let cumulativeDrift = route.expectedTravelTime - initial
+                    NotificationCenter.default.post(
+                        name: .etaDelayed,
+                        object: nil,
+                        userInfo: ["delay": cumulativeDrift, "newETA": eta]
+                    )
+                    self.initialExpectedTravelTime = route.expectedTravelTime
+                }
+                
+                // Timer recovery check (traffic clearing)
+                if let prevTravelTime = self.lastExpectedTravelTime,
+                   prevTravelTime > route.expectedTravelTime + self.etaDelayThreshold {
+                    let improvement = prevTravelTime - route.expectedTravelTime
+                    NotificationCenter.default.post(
+                        name: .etaImproved,
+                        object: nil,
+                        userInfo: ["improvement": improvement, "newETA": eta]
+                    )
+                }
+                
+                self.lastExpectedTravelTime = route.expectedTravelTime
+                self.currentETA = eta
+                if self.initialETA == nil {
+                    self.initialETA = eta
+                    self.initialExpectedTravelTime = route.expectedTravelTime
+                }
+            } else {
+                self.currentRoute = nil
+                self.currentETA = nil
+                self.consecutiveRouteFailures += 1
+                self.routeError = error?.localizedDescription ?? "Directions unavailable for this location"
+            }
+        }
+        
+        // Toll-free route in parallel
+        calculateRoute(to: dest, avoidTolls: true) { [weak self] route, eta, error in
+            guard let self = self else { return }
+            if let route = route, let eta = eta {
+                self.tollFreeRoute = route
+                self.tollFreeETA = eta
+            }
+        }
+    }
+    
+    func retryRouteCalculation() {
+        consecutiveRouteFailures = 0
+        recalculateRouteAndETA(force: true)
+    }
+    
+    func debugSimulateNewRoute() {
+        guard let current = currentRoute, let dest = destinationCoordinate else { return }
+        
+        if !routeHistory.contains(where: { $0 === current }) {
+            routeHistory.append(current)
+        }
+        
+        let currentLoc = currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
+        let offsetStep = Double(routeHistory.count) * 0.005 + 0.005
+        let offsetLoc = CLLocationCoordinate2D(
+            latitude: currentLoc.latitude + offsetStep,
+            longitude: currentLoc.longitude - offsetStep
+        )
+        
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: offsetLoc))
+        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: dest))
+        request.transportType = .automobile
+        request.requestsAlternateRoutes = true
+        
+        let directions = MKDirections(request: request)
+        directions.calculate { [weak self] response, error in
+            guard let self = self else { return }
+            DispatchQueue.main.async {
+                if let newRoute = response?.routes.first {
+                    self.currentRoute = newRoute
+                    self.currentETA = Date().addingTimeInterval(newRoute.expectedTravelTime)
+                }
+            }
+        }
+    }
+}
+
+extension Notification.Name {
+    static let etaDelayed = Notification.Name("etaDelayed")
+    static let etaImproved = Notification.Name("etaImproved")
+    static let arrivedAtDestination = Notification.Name("arrivedAtDestination")
+    static let routeDeviationDetected = Notification.Name("routeDeviationDetected")
+    static let unscheduledStopDetected = Notification.Name("unscheduledStopDetected")
+    static let inefficientRideDetected = Notification.Name("inefficientRideDetected")
+}
+
