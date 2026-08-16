@@ -63,8 +63,8 @@ struct LicensePlateSchemaEngine {
         return PlateMatchResult(status: .noMatch, scannedText: "")
     }
     
-    /// Fuzzy character comparison to account for minor OCR optical confusion (O vs 0, I vs 1).
-    private static func isCloseMatch(_ a: String, _ b: String) -> Bool {
+    /// Fuzzy character comparison to account for minor OCR optical confusion (O vs 0, I vs 1, S vs 5, B vs 8, Z vs 2, G vs 6).
+    static func isCloseMatch(_ a: String, _ b: String) -> Bool {
         guard a.count == b.count else { return false }
         let aChars = Array(a)
         let bChars = Array(b)
@@ -74,10 +74,13 @@ struct LicensePlateSchemaEngine {
             let ca = aChars[i]
             let cb = bChars[i]
             if ca != cb {
-                // Optical confusion pairs: (O,0), (I,1), (B,8), (S,5)
+                // Optical confusion pairs: (O,0), (I,1), (B,8), (S,5), (Z,2), (G,6)
                 let isOpticalConfusion = (ca == "O" && cb == "0") || (ca == "0" && cb == "O") ||
                                          (ca == "I" && cb == "1") || (ca == "1" && cb == "I") ||
-                                         (ca == "B" && cb == "8") || (ca == "8" && cb == "B")
+                                         (ca == "B" && cb == "8") || (ca == "8" && cb == "B") ||
+                                         (ca == "S" && cb == "5") || (ca == "5" && cb == "S") ||
+                                         (ca == "Z" && cb == "2") || (ca == "2" && cb == "Z") ||
+                                         (ca == "G" && cb == "6") || (ca == "6" && cb == "G")
                 if !isOpticalConfusion {
                     mismatches += 1
                 }
@@ -87,21 +90,22 @@ struct LicensePlateSchemaEngine {
     }
     
     /// Regional Commercial Taxi License Plate Regex Patterns
-    private static func checkRegionalTaxiSyntax(plate: String) -> String? {
-        // Australia NSW: T-1234 or TC-1234
-        if plate.hasPrefix("T") && plate.count >= 4 && plate.count <= 6 {
+    static func checkRegionalTaxiSyntax(plate: String) -> String? {
+        // Australia NSW: T followed by 4-5 digits (e.g., T1234, T12345) or TC followed by 4 digits (TC1234)
+        if (plate.range(of: "^T[0-9]{4,5}$", options: .regularExpression) != nil) ||
+           (plate.range(of: "^TC[0-9]{4}$", options: .regularExpression) != nil) {
             return "NSW / AU Taxi"
         }
-        // Australia VIC: M-1234
-        if plate.hasPrefix("M") && plate.count >= 4 && plate.count <= 6 {
+        // Australia VIC: M followed by 4 digits (e.g., M1234)
+        if plate.range(of: "^M[0-9]{4}$", options: .regularExpression) != nil {
             return "VIC / AU Taxi"
         }
-        // NYC TLC: T123456C
-        if plate.hasPrefix("T") && plate.hasSuffix("C") {
+        // NYC TLC: T followed by 6 digits and C (e.g., T123456C)
+        if plate.range(of: "^T[0-9]{6}C$", options: .regularExpression) != nil {
             return "NYC TLC Commercial"
         }
         // UK / London Taxi format
-        if plate.hasPrefix("LT") || plate.hasSuffix("TAXI") {
+        if (plate.range(of: "^LT[0-9]{2}[A-Z]{3}$", options: .regularExpression) != nil) || plate.hasSuffix("TAXI") {
             return "UK Private Hire / Taxi"
         }
         return nil

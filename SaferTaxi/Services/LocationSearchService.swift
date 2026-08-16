@@ -1,15 +1,20 @@
 import Foundation
 import MapKit
-import Combine
+import Observation
 
 @MainActor
-class LocationSearchService: NSObject, ObservableObject, MKLocalSearchCompleterDelegate {
-    @Published var searchQuery: String = ""
-    @Published var completions: [MKLocalSearchCompletion] = []
-    @Published var isSearching: Bool = false
+@Observable
+class LocationSearchService: NSObject, MKLocalSearchCompleterDelegate {
+    var searchQuery: String = "" {
+        didSet {
+            handleQueryChange(searchQuery)
+        }
+    }
+    var completions: [MKLocalSearchCompletion] = []
+    var isSearching: Bool = false
     
     private let completer: MKLocalSearchCompleter
-    private var cancellables = Set<AnyCancellable>()
+    private var searchTask: Task<Void, Never>?
     
     override init() {
         self.completer = MKLocalSearchCompleter()
@@ -17,24 +22,25 @@ class LocationSearchService: NSObject, ObservableObject, MKLocalSearchCompleterD
         
         self.completer.delegate = self
         self.completer.resultTypes = [.address, .pointOfInterest]
+    }
+    
+    private func handleQueryChange(_ query: String) {
+        searchTask?.cancel()
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            completer.cancel()
+            completer.queryFragment = ""
+            completions = []
+            isSearching = false
+            return
+        }
         
-        $searchQuery
-            .debounce(for: .milliseconds(200), scheduler: RunLoop.main)
-            .removeDuplicates()
-            .sink { [weak self] query in
-                guard let self = self else { return }
-                let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty {
-                    self.completer.cancel()
-                    self.completer.queryFragment = ""
-                    self.completions = []
-                    self.isSearching = false
-                } else {
-                    self.isSearching = true
-                    self.completer.queryFragment = trimmed
-                }
-            }
-            .store(in: &cancellables)
+        isSearching = true
+        searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            self.completer.queryFragment = trimmed
+        }
     }
     
     func updateRegion(_ region: MKCoordinateRegion) {
@@ -42,6 +48,7 @@ class LocationSearchService: NSObject, ObservableObject, MKLocalSearchCompleterD
     }
     
     func cancelSearch() {
+        searchTask?.cancel()
         searchQuery = ""
         completions = []
         isSearching = false
@@ -78,6 +85,42 @@ class LocationSearchService: NSObject, ObservableObject, MKLocalSearchCompleterD
             return response.mapItems.first
         } catch {
             return nil
+        }
+    }
+    
+    func reverseGeocode(coordinate: CLLocationCoordinate2D, completion: @escaping (MKMapItem?) -> Void) {
+        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        
+        // Step 1: Check for established places / POIs within ~40m
+        let poiRequest = MKLocalPointsOfInterestRequest(center: coordinate, radius: 40)
+        let poiSearch = MKLocalSearch(request: poiRequest)
+        
+        poiSearch.start { response, error in
+            if let poiItem = response?.mapItems.first {
+                Task { @MainActor in
+                    completion(poiItem)
+                }
+                return
+            }
+            
+            // Step 2: Fall back to standard reverse geocoding
+            let geocoder = CLGeocoder()
+            geocoder.reverseGeocodeLocation(location) { placemarks, error in
+                Task { @MainActor in
+                    guard let pm = placemarks?.first else {
+                        let fallbackPlacemark = MKPlacemark(coordinate: coordinate)
+                        let item = MKMapItem(placemark: fallbackPlacemark)
+                        item.name = "Dropped Pin"
+                        completion(item)
+                        return
+                    }
+                    let mapItem = MKMapItem(placemark: MKPlacemark(placemark: pm))
+                    let street = [pm.subThoroughfare, pm.thoroughfare].compactMap { $0 }.joined(separator: " ")
+                    let name = pm.name ?? pm.areasOfInterest?.first ?? (!street.isEmpty ? street : pm.subLocality) ?? "Dropped Pin"
+                    mapItem.name = name
+                    completion(mapItem)
+                }
+            }
         }
     }
 }

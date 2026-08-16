@@ -139,18 +139,14 @@ final class SaferTaxiTests: XCTestCase {
         XCTAssertEqual(viewModel.remainingTime, 5940, accuracy: 1.0)
     }
     
-    func testTimerRecoveryOnClearingTraffic() {
+    func testDeterministicTimerStability() {
         viewModel.settings.safetyBufferMinutes = 5
-        let routeETA = Date().addingTimeInterval(1200) // 20 mins
+        let routeETA = Date().addingTimeInterval(1200) // 20 mins (1200s) + 5 min buffer (300s) = 1500s
         viewModel.startTrip(routeETA: routeETA)
         
-        // Simulate traffic delay (+5 min / 300s)
-        viewModel.debugTriggerDelay(seconds: 300)
-        let extendedRemaining = viewModel.remainingTime
-        
-        // Simulate traffic clearing (-3 min / 180s)
-        viewModel.debugTriggerImprovement(seconds: 180)
-        XCTAssertEqual(viewModel.remainingTime, extendedRemaining - 180, accuracy: 2.0)
+        // Safety timer must be strictly predictable: 1200 + 300 = 1500
+        XCTAssertEqual(viewModel.remainingTime, 1500, accuracy: 1.0)
+        XCTAssertEqual(viewModel.totalTripDuration, 1500, accuracy: 1.0)
     }
     
     func testDetourAcceptance() {
@@ -822,27 +818,21 @@ final class SaferTaxiTests: XCTestCase {
         XCTAssertEqual(vm.locationManager.simulationSpeedMultiplier, 5.0)
     }
     
-    func testOptionA_TrafficDelaySuppressionWhenOffRoute() {
+    func testHeadingTrackingAndReverseGeocode() {
         let lm = LocationManager()
-        lm.destinationCoordinate = CLLocationCoordinate2D(latitude: -33.8915, longitude: 151.2767)
-        lm.initialRouteDistance = 5000.0
-        lm.initialExpectedTravelTime = 600.0
-        lm.currentOffRouteDistance = 450.0 // > 300m off route
+        XCTAssertNil(lm.currentHeading)
         
-        var delayNotificationFired = false
-        let observer = NotificationCenter.default.addObserver(
-            forName: .etaDelayed,
-            object: nil,
-            queue: .main
-        ) { _ in
-            delayNotificationFired = true
+        let searchService = LocationSearchService()
+        let exp = expectation(description: "Reverse geocode completes")
+        
+        let testCoord = CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153) // Sydney Opera House
+        searchService.reverseGeocode(coordinate: testCoord) { mapItem in
+            XCTAssertNotNil(mapItem)
+            XCTAssertFalse(mapItem?.name?.isEmpty ?? true)
+            exp.fulfill()
         }
         
-        lm.recalculateRouteAndETA(force: true)
-        
-        // Notification must NOT fire when off-route > 300m per Option A
-        XCTAssertFalse(delayNotificationFired, "Traffic delay notifications must be suppressed when off-route > 300m")
-        NotificationCenter.default.removeObserver(observer)
+        wait(for: [exp], timeout: 5.0)
     }
     
     func testMovingAway180Degrees_TriggersDeviationTracking() {

@@ -12,6 +12,21 @@ struct ContactPickerView: UIViewControllerRepresentable {
             self.parent = parent
         }
         
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty) {
+            if let phoneNumber = contactProperty.value as? CNPhoneNumber {
+                let contact = contactProperty.contact
+                let name = [contact.givenName, contact.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+                let emergencyContact = EmergencyContact(
+                    name: name.isEmpty ? "Unnamed Contact" : name,
+                    phoneNumber: phoneNumber.stringValue
+                )
+                parent.onSelectContact(emergencyContact)
+                picker.dismiss(animated: true) {
+                    self.parent.dismiss()
+                }
+            }
+        }
+        
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
             let name = [contact.givenName, contact.familyName].filter { !$0.isEmpty }.joined(separator: " ")
             let phone = contact.phoneNumbers.first?.value.stringValue ?? ""

@@ -396,22 +396,6 @@ struct SettingsView: View {
                     .disabled(viewModel.currentState != .active)
                     
                     Button(action: {
-                        viewModel.debugTriggerDelay(seconds: 300)
-                    }) {
-                        Label("Simulate +5 min Traffic Delay", systemImage: "clock.badge.exclamationmark")
-                            .foregroundStyle(.orange)
-                    }
-                    .disabled(viewModel.currentState != .active)
-                    
-                    Button(action: {
-                        viewModel.debugTriggerImprovement(seconds: 180)
-                    }) {
-                        Label("Simulate Clearing Traffic (-3 min)", systemImage: "clock.arrow.circlepath")
-                            .foregroundStyle(.blue)
-                    }
-                    .disabled(viewModel.currentState != .active)
-                    
-                    Button(action: {
                         viewModel.debugJumpToEscalation()
                         dismiss()
                     }) {

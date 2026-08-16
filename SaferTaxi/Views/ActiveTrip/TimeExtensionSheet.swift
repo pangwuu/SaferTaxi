@@ -91,7 +91,7 @@ struct TimeExtensionSheet: View {
                     Slider(value: Binding(
                         get: { Double(selectedMinutes) },
                         set: { selectedMinutes = Int($0) }
-                    ), in: 1...120, step: 1) {
+                    ), in: 1...180, step: 1) {
                         Text("Minutes")
                     }
                     .tint(.cyan)

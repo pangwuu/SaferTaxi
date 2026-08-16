@@ -9,7 +9,7 @@ struct FavoritesView: View {
     @State private var showAddSheet = false
     @State private var newName = ""
     @State private var selectedIcon = "star.fill"
-    @StateObject private var searchService = LocationSearchService()
+    @State private var searchService = LocationSearchService()
     @State private var selectedMapItem: MKMapItem?
     @State private var selectedCompletion: MKLocalSearchCompletion?
     

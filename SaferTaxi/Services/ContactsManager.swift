@@ -24,15 +24,25 @@ class ContactsManager {
         }
     }
     
+    static func sanitizePhoneNumber(_ phone: String) -> String {
+        let trimmed = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("+") {
+            let digits = trimmed.dropFirst().components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
+            return digits.isEmpty ? "" : "+" + digits
+        } else {
+            return trimmed.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
+        }
+    }
+    
     func addContact(_ contact: EmergencyContact) {
         // Enforce 1-3 contacts limit
         guard savedContacts.count < 3 else { return }
-        // Clean phone number formatting (keep digits only)
-        let cleanedPhone = contact.phoneNumber.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
+        // Clean phone number formatting (preserve leading '+', keep digits)
+        let cleanedPhone = ContactsManager.sanitizePhoneNumber(contact.phoneNumber)
         guard !cleanedPhone.isEmpty else { return }
         
         if !savedContacts.contains(where: {
-            let existingClean = $0.phoneNumber.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
+            let existingClean = ContactsManager.sanitizePhoneNumber($0.phoneNumber)
             return existingClean == cleanedPhone
         }) {
             var sanitizedContact = contact

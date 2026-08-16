@@ -56,15 +56,13 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .sheet(isPresented: $viewModel.showSMSComposer, onDismiss: {
-            viewModel.performTripCleanup()
-        }) {
+        .sheet(isPresented: $viewModel.showSMSComposer) {
             if SMSComposerView.canSendText {
                 SMSComposerView(
                     recipients: viewModel.smsRecipients,
                     body: viewModel.smsBody
                 ) { _ in
-                    viewModel.performTripCleanup()
+                    viewModel.showSMSComposer = false
                 }
             } else {
                 VStack(spacing: 20) {
@@ -114,9 +112,8 @@ struct RootView: View {
                     )
                     .padding(.horizontal, 24)
                     
-                    Button("Dismiss & Reset") {
+                    Button("Dismiss") {
                         viewModel.showSMSComposer = false
-                        viewModel.performTripCleanup()
                     }
                     .font(.headline)
                     .fontWeight(.bold)

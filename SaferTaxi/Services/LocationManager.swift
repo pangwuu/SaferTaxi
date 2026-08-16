@@ -9,6 +9,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     
     var authorizationStatus: CLAuthorizationStatus = .notDetermined
     var currentLocation: CLLocation?
+    var currentHeading: CLHeading?
     
     // Active trip routing details
     var destinationCoordinate: CLLocationCoordinate2D? {
@@ -109,6 +110,8 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     override init() {
         super.init()
         locationManager.delegate = self
+        locationManager.headingFilter = kCLHeadingFilterNone
+        locationManager.headingOrientation = .portrait
         configureForIdle()
         locationManager.allowsBackgroundLocationUpdates = true
         locationManager.showsBackgroundLocationIndicator = true
@@ -121,6 +124,10 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             name: UIApplication.willEnterForegroundNotification,
             object: nil
         )
+        
+        if CLLocationManager.headingAvailable() {
+            locationManager.startUpdatingHeading()
+        }
     }
     
     // MARK: - Adaptive Location Modes
@@ -129,6 +136,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         locationManager.distanceFilter = 8.0
         locationManager.activityType = .automotiveNavigation
+        locationManager.headingFilter = kCLHeadingFilterNone
+        locationManager.headingOrientation = .portrait
+        if CLLocationManager.headingAvailable() {
+            locationManager.startUpdatingHeading()
+        }
         startStationaryMonitoringTimer()
     }
     
@@ -136,6 +148,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         locationManager.distanceFilter = 50.0
         locationManager.activityType = .other
+        locationManager.headingFilter = kCLHeadingFilterNone
+        locationManager.headingOrientation = .portrait
+        if CLLocationManager.headingAvailable() {
+            locationManager.startUpdatingHeading()
+        }
         stopStationaryMonitoringTimer()
     }
     
@@ -179,6 +196,10 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         } else if authorizationStatus == .authorizedWhenInUse || authorizationStatus == .denied || authorizationStatus == .restricted {
             openAppSettings()
         }
+        
+        if CLLocationManager.headingAvailable() {
+            locationManager.startUpdatingHeading()
+        }
     }
     
     func openAppSettings() {
@@ -189,10 +210,14 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     
     func startUpdatingLocation() {
         locationManager.startUpdatingLocation()
+        if CLLocationManager.headingAvailable() {
+            locationManager.startUpdatingHeading()
+        }
     }
     
     func stopUpdatingLocation() {
         locationManager.stopUpdatingLocation()
+        locationManager.stopUpdatingHeading()
         resetTripState()
         configureForIdle()
     }
@@ -227,6 +252,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         approvedRoutes = []
         approvedPolylines = []
         smoothedSpeedKmh = 0.0
+        currentHeading = nil
         isGPXSimulationActive = false
         stopStationaryMonitoringTimer()
     }
@@ -236,6 +262,10 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     // CLLocationManagerDelegate
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         refreshAuthorizationStatus()
+    }
+    
+    func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        self.currentHeading = newHeading
     }
     
     func handleSimulatedLocation(_ location: CLLocation) {
@@ -577,48 +607,6 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 self.routeError = nil
                 self.consecutiveRouteFailures = 0
                 
-                // Option A: Suppress traffic delay timer extensions whenever off-route > 300m OR when moving away
-                let isMovingAwayNow = (self.minDistanceToDestination != nil) && (self.currentLocation != nil) && (self.currentLocation!.distance(from: CLLocation(latitude: dest.latitude, longitude: dest.longitude)) > self.minDistanceToDestination! + 150.0)
-                let isOffRouteOrDiverging = self.isRouteDeviated || isMovingAwayNow || self.currentOffRouteDistance > 300.0
-                
-                if !isOffRouteOrDiverging {
-                    // Compare remaining expected driving duration to detect ACTUAL traffic delays
-                    var didFireIncremental = false
-                    if let prevTravelTime = self.lastExpectedTravelTime, route.expectedTravelTime > prevTravelTime + self.etaDelayThreshold {
-                        let durationIncrease = route.expectedTravelTime - prevTravelTime
-                        didFireIncremental = true
-                        NotificationCenter.default.post(
-                            name: .etaDelayed,
-                            object: nil,
-                            userInfo: ["delay": durationIncrease, "newETA": eta]
-                        )
-                    }
-                    
-                    // Cumulative drift check (2x threshold)
-                    if !didFireIncremental,
-                       let initial = self.initialExpectedTravelTime,
-                       route.expectedTravelTime > initial + (self.etaDelayThreshold * 2) {
-                        let cumulativeDrift = route.expectedTravelTime - initial
-                        NotificationCenter.default.post(
-                            name: .etaDelayed,
-                            object: nil,
-                            userInfo: ["delay": cumulativeDrift, "newETA": eta]
-                        )
-                        self.initialExpectedTravelTime = route.expectedTravelTime
-                    }
-                }
-                
-                // Timer recovery check (traffic clearing)
-                if let prevTravelTime = self.lastExpectedTravelTime,
-                   prevTravelTime > route.expectedTravelTime + self.etaDelayThreshold {
-                    let improvement = prevTravelTime - route.expectedTravelTime
-                    NotificationCenter.default.post(
-                        name: .etaImproved,
-                        object: nil,
-                        userInfo: ["improvement": improvement, "newETA": eta]
-                    )
-                }
-                
                 self.lastExpectedTravelTime = route.expectedTravelTime
                 self.currentETA = eta
                 if self.initialETA == nil {
@@ -682,8 +670,6 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
 }
 
 extension Notification.Name {
-    static let etaDelayed = Notification.Name("etaDelayed")
-    static let etaImproved = Notification.Name("etaImproved")
     static let arrivedAtDestination = Notification.Name("arrivedAtDestination")
     static let routeDeviationDetected = Notification.Name("routeDeviationDetected")
     static let unscheduledStopDetected = Notification.Name("unscheduledStopDetected")

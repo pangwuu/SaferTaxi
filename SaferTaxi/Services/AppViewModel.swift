@@ -137,18 +137,6 @@ class AppViewModel {
     private func setupNotificationObservers() {
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(handleETADelay(_:)),
-            name: .etaDelayed,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleETAImproved(_:)),
-            name: .etaImproved,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
             selector: #selector(handleArrivalAtDestination),
             name: .arrivedAtDestination,
             object: nil
@@ -183,74 +171,6 @@ class AppViewModel {
             name: .routeAutoAdjusted,
             object: nil
         )
-    }
-    
-    /// Maximum cumulative ETA extension allowed before we stop auto-extending.
-    private var cumulativeETAExtension: TimeInterval = 0
-    
-    @objc private func handleETADelay(_ notification: Notification) {
-        guard currentState == .active, !locationManager.isRouteDeviated else { return }
-        if let userInfo = notification.userInfo,
-           let delay = userInfo["delay"] as? TimeInterval,
-           let newETA = userInfo["newETA"] as? Date {
-            
-            // Cap: max(safetyBuffer * 3, 30 minutes)
-            let maxExtension = max(TimeInterval(settings.safetyBufferMinutes * 60 * 3), 1800)
-            let allowedDelay = min(delay, maxExtension - cumulativeETAExtension)
-            
-            guard allowedDelay > 0 else {
-                // Already at max extension — warn user but don't extend further
-                notificationManager.scheduleETAPushNotification(newETA: newETA)
-                return
-            }
-            
-            cumulativeETAExtension += allowedDelay
-            
-            self.remainingTime += allowedDelay
-            self.totalTripDuration += allowedDelay
-            self.targetETA = newETA
-            
-            TripLogger.trafficDelayDetected(addedMinutes: Int(allowedDelay / 60), newETA: newETA)
-            
-            if let currentEndTime = self.tripEndTime {
-                let newEndTime = currentEndTime.addingTimeInterval(allowedDelay)
-                self.tripEndTime = newEndTime
-                // Reschedule proactively
-                self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
-            }
-            
-            // Send standard non-disruptive local notification
-            notificationManager.scheduleETAPushNotification(newETA: newETA)
-        }
-    }
-    
-    @objc private func handleETAImproved(_ notification: Notification) {
-        guard currentState == .active else { return }
-        if let userInfo = notification.userInfo,
-           let improvement = userInfo["improvement"] as? TimeInterval,
-           let newETA = userInfo["newETA"] as? Date {
-            
-            guard improvement > 0, cumulativeETAExtension > 0 else { return }
-            
-            let recoverable = min(improvement, cumulativeETAExtension)
-            guard let currentEndTime = self.tripEndTime,
-                  let originalEndTime = self.originalTripEndTime else { return }
-            
-            let proposedEndTime = currentEndTime.addingTimeInterval(-recoverable)
-            let newEndTime = max(proposedEndTime, originalEndTime)
-            let actualRecovered = currentEndTime.timeIntervalSince(newEndTime)
-            
-            guard actualRecovered > 0 else { return }
-            
-            cumulativeETAExtension = max(0, cumulativeETAExtension - actualRecovered)
-            remainingTime = max(0, newEndTime.timeIntervalSince(Date()))
-            totalTripDuration = max(1.0, totalTripDuration - actualRecovered)
-            targetETA = newETA
-            tripEndTime = newEndTime
-            
-            notificationManager.scheduleAlert(at: newEndTime, soundName: settings.selectedSound.rawValue)
-            updateDisplayTimerString()
-        }
     }
     
     @objc private func handleArrivalAtDestination() {
@@ -410,7 +330,7 @@ class AppViewModel {
     @objc private func handleRouteAutoAdjusted(_ notification: Notification) {
         guard currentState == .active else { return }
         guard let userInfo = notification.userInfo,
-              let newRoute = userInfo["newRoute"] as? MKRoute,
+              let _ = userInfo["newRoute"] as? MKRoute,
               let newETA = userInfo["newETA"] as? Date else { return }
         
         let deltaMinutes = userInfo["deltaMinutes"] as? Int ?? 0
@@ -638,8 +558,7 @@ class AppViewModel {
             destinationName = "Selected Destination"
         }
         
-        // Reset cumulative extension tracking, location manager state, and route history for the new trip
-        cumulativeETAExtension = 0
+        // Reset location manager state and route history for the new trip
         let snapshotRoute = locationManager.currentRoute
         locationManager.resetTripState()
         if let route = snapshotRoute {
@@ -907,7 +826,9 @@ class AppViewModel {
                 guard let self = self, let p = placemarks?.first else { return }
                 let street = [p.subThoroughfare, p.thoroughfare, p.locality].compactMap { $0 }.joined(separator: " ")
                 if !street.isEmpty {
-                    self.currentStreetAddress = street
+                    Task { @MainActor in
+                        self.currentStreetAddress = street
+                    }
                 }
             }
         }
@@ -1085,28 +1006,7 @@ class AppViewModel {
     
     func debugTriggerArrival() {
         guard currentState == .active else { return }
-        showArrivalBanner = true
-        notificationManager.scheduleArrivalReminder()
-    }
-    
-    func debugTriggerDelay(seconds: TimeInterval = 300) {
-        guard currentState == .active else { return }
-        let newETA = (targetETA ?? Date()).addingTimeInterval(seconds)
-        NotificationCenter.default.post(
-            name: .etaDelayed,
-            object: nil,
-            userInfo: ["delay": seconds, "newETA": newETA]
-        )
-    }
-    
-    func debugTriggerImprovement(seconds: TimeInterval = 180) {
-        guard currentState == .active else { return }
-        let newETA = (targetETA ?? Date()).addingTimeInterval(-seconds)
-        NotificationCenter.default.post(
-            name: .etaImproved,
-            object: nil,
-            userInfo: ["improvement": seconds, "newETA": newETA]
-        )
+        NotificationCenter.default.post(name: .arrivedAtDestination, object: nil)
     }
     
     func debugJumpToEscalation() {

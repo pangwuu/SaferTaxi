@@ -33,7 +33,7 @@ struct SaferTaxiLiveActivity: Widget {
                 // Expanded Trailing
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(timerInterval: Date()...context.state.tripEndDate, countsDown: true)
+                        Text(context.state.tripEndDate, style: .timer)
                             .monospacedDigit()
                             .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(statusColor(context.state.status))
@@ -48,8 +48,10 @@ struct SaferTaxiLiveActivity: Widget {
                 // Expanded Bottom
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
-                        // Progress Bar
-                        ProgressView(value: context.state.progressFraction)
+                        // Progress Bar (auto-animating based on trip dates)
+                        let startDate = context.attributes.tripStartDate
+                        let endDate = max(startDate.addingTimeInterval(60), context.state.tripEndDate)
+                        ProgressView(timerInterval: startDate...endDate, countsDown: false)
                             .tint(statusColor(context.state.status))
                         
                         // Action Buttons: Option B (Deep links for +5m and SOS)
@@ -108,7 +110,7 @@ struct SaferTaxiLiveActivity: Widget {
                     .font(.caption)
             } compactTrailing: {
                 // MARK: - Compact Trailing (Native OS countdown)
-                Text(timerInterval: Date()...context.state.tripEndDate, countsDown: true)
+                Text(context.state.tripEndDate, style: .timer)
                     .monospacedDigit()
                     .font(.caption2)
                     .fontWeight(.bold)
@@ -152,7 +154,7 @@ struct LockScreenLiveActivityView: View {
                 Spacer()
                 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(timerInterval: Date()...context.state.tripEndDate, countsDown: true)
+                    Text(context.state.tripEndDate, style: .timer)
                         .monospacedDigit()
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(statusColor(context.state.status))
@@ -163,8 +165,10 @@ struct LockScreenLiveActivityView: View {
                 }
             }
             
-            // Progress Bar
-            ProgressView(value: context.state.progressFraction)
+            // Progress Bar (auto-animating)
+            let startDate = context.attributes.tripStartDate
+            let endDate = max(startDate.addingTimeInterval(60), context.state.tripEndDate)
+            ProgressView(timerInterval: startDate...endDate, countsDown: false)
                 .tint(statusColor(context.state.status))
             
             // Deep Link Action Row (Option B)

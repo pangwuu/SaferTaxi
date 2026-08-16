@@ -2,12 +2,14 @@ import Foundation
 import AVFoundation
 import Vision
 import UIKit
+import Observation
 
-class LicensePlateScannerService: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    @Published var scannedResult: PlateMatchResult = PlateMatchResult(status: .noMatch, scannedText: "")
-    @Published var isCameraAuthorized: Bool = false
-    @Published var isCameraAvailable: Bool = false
-    @Published var isScanning: Bool = false
+@Observable
+class LicensePlateScannerService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    var scannedResult: PlateMatchResult = PlateMatchResult(status: .noMatch, scannedText: "")
+    var isCameraAuthorized: Bool = false
+    var isCameraAvailable: Bool = false
+    var isScanning: Bool = false
     
     var expectedPlate: String?
     
@@ -17,6 +19,7 @@ class LicensePlateScannerService: NSObject, ObservableObject, AVCaptureVideoData
     private var isSessionConfigured = false
     
     private var lastScanTime = Date()
+    @ObservationIgnored
     private let feedbackGenerator = UINotificationFeedbackGenerator()
     
     override init() {

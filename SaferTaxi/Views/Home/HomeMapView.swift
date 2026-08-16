@@ -47,6 +47,9 @@ struct HomeMapView: View {
                 onMapTapped: {
                     isSearchFocused = false
                     dismissKeyboard()
+                },
+                onSelectDestination: { mapItem in
+                    selectItem(mapItem)
                 }
             )
             
@@ -123,6 +126,14 @@ struct HomeMapView: View {
         .onChange(of: isSearchFocused) { _, newValue in
             if newValue && viewModel.currentState != .active {
                 selectedMapItem = nil
+            }
+        }
+        .onChange(of: selectedMapItem) { _, newItem in
+            if let item = newItem, viewModel.currentState != .active {
+                let itemCoord = item.placemark.coordinate
+                if viewModel.destinationCoordinate?.latitude != itemCoord.latitude || viewModel.destinationCoordinate?.longitude != itemCoord.longitude {
+                    viewModel.selectDestination(item.name ?? "Destination", coordinate: itemCoord)
+                }
             }
         }
     }
@@ -482,7 +493,18 @@ struct HomeMapView: View {
         private var locateButton: some View {
             Button(action: {
                 withAnimation {
-                    position = .userLocation(fallback: .automatic)
+                    if let userCoord = viewModel.locationManager.currentLocation?.coordinate {
+                        position = .camera(
+                            MapCamera(
+                                centerCoordinate: userCoord,
+                                distance: 2000,
+                                heading: 0,
+                                pitch: 0
+                            )
+                        )
+                    } else {
+                        position = .userLocation(fallback: .automatic)
+                    }
                 }
             }) {
                 Image(systemName: "location.fill")
@@ -766,6 +788,7 @@ struct HomeMapCanvasView: View {
     let showRouteDeviationAlert: Bool
     let displayedRoute: MKRoute?
     let onMapTapped: () -> Void
+    let onSelectDestination: (MKMapItem) -> Void
     
     // Computed internally from locationManager — NOT in HomeMapView.body
     private var corridorColor: Color {
@@ -789,82 +812,115 @@ struct HomeMapCanvasView: View {
     }
     
     var body: some View {
-        Map(position: $position, selection: $selectedMapItem, scope: scope) {
-            UserAnnotation()
-            
-            if let selectedMapItem {
-                Marker(selectedMapItem.name ?? "Destination", coordinate: selectedMapItem.placemark.coordinate)
-                    .tint(.cyan)
-            } else if let destCoord = destinationCoordinate, isActive {
-                Marker(destinationName.isEmpty ? "Destination" : destinationName, coordinate: destCoord)
-                    .tint(.cyan)
-            }
-            
-            if showRouteCorridor {
-                // Draw historical routes as progressively fainter dashed gray polylines
-                ForEach(Array(locationManager.routeHistory.enumerated()), id: \.offset) { index, oldRoute in
-                    let total = locationManager.routeHistory.count
-                    let opacity = max(0.12, 0.45 - Double(total - 1 - index) * 0.1)
-                    MapPolyline(oldRoute)
-                        .stroke(Color.gray.opacity(opacity), style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
+        MapReader { proxy in
+            Map(position: $position, selection: $selectedMapItem, scope: scope) {
+                // MARK: - Native Directional Navigation Puck with Live Rotating Beam & Arrow
+                if let curLoc = locationManager.currentLocation {
+                    Annotation("My Location", coordinate: curLoc.coordinate) {
+                        NativeNavigationPuckView(
+                            location: curLoc,
+                            heading: locationManager.currentHeading,
+                            destinationCoordinate: destinationCoordinate,
+                            isActive: isActive
+                        )
+                    }
+                } else {
+                    UserAnnotation()
                 }
                 
-                // Draw alternative approved routes in the multi-route bundle as secondary corridors
-                if locationManager.approvedRoutes.count > 1 {
-                    ForEach(Array(locationManager.approvedRoutes.dropFirst().enumerated()), id: \.offset) { _, altRoute in
-                        MapPolyline(altRoute)
+                if let selectedMapItem {
+                    Marker(selectedMapItem.name ?? "Destination", coordinate: selectedMapItem.placemark.coordinate)
+                        .tint(.cyan)
+                } else if let destCoord = destinationCoordinate, isActive {
+                    Marker(destinationName.isEmpty ? "Destination" : destinationName, coordinate: destCoord)
+                        .tint(.cyan)
+                }
+                
+                if showRouteCorridor {
+                    // Draw historical routes as progressively fainter dashed gray polylines
+                    ForEach(Array(locationManager.routeHistory.enumerated()), id: \.offset) { index, oldRoute in
+                        let total = locationManager.routeHistory.count
+                        let opacity = max(0.12, 0.45 - Double(total - 1 - index) * 0.1)
+                        MapPolyline(oldRoute)
+                            .stroke(Color.gray.opacity(opacity), style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
+                    }
+                    
+                    // Draw alternative approved routes in the multi-route bundle as secondary corridors
+                    if locationManager.approvedRoutes.count > 1 {
+                        ForEach(Array(locationManager.approvedRoutes.dropFirst().enumerated()), id: \.offset) { _, altRoute in
+                            MapPolyline(altRoute)
+                                .stroke(
+                                    Color.cyan.opacity(0.15),
+                                    style: StrokeStyle(lineWidth: 24, lineCap: .round, lineJoin: .round)
+                                )
+                            MapPolyline(altRoute)
+                                .stroke(
+                                    Color.cyan.opacity(0.35),
+                                    style: StrokeStyle(lineWidth: 3.5, dash: [6, 4])
+                                )
+                        }
+                    }
+                    
+                    // Draw clean safety corridor buffer along the active route
+                    if let route = displayedRoute {
+                        MapPolyline(route)
                             .stroke(
-                                Color.cyan.opacity(0.15),
-                                style: StrokeStyle(lineWidth: 24, lineCap: .round, lineJoin: .round)
-                            )
-                        MapPolyline(altRoute)
-                            .stroke(
-                                Color.cyan.opacity(0.35),
-                                style: StrokeStyle(lineWidth: 3.5, dash: [6, 4])
+                                corridorColor.opacity(0.24),
+                                style: StrokeStyle(lineWidth: 34, lineCap: .round, lineJoin: .round)
                             )
                     }
                 }
                 
-                // Draw clean safety corridor buffer along the active route
+                // Primary planned route line ahead (Lighter translucent cyan)
                 if let route = displayedRoute {
                     MapPolyline(route)
                         .stroke(
-                            corridorColor.opacity(0.24),
-                            style: StrokeStyle(lineWidth: 34, lineCap: .round, lineJoin: .round)
+                            Color.cyan.opacity(0.45),
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
+                        )
+                }
+                
+                // Actual driven path (Vivid Royal Blue behind user; Orange/Red if deviating)
+                if isActive && locationManager.currentGPSPolyline.count >= 2 {
+                    MapPolyline(coordinates: locationManager.currentGPSPolyline)
+                        .stroke(
+                            drivenPathColor,
+                            style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round)
                         )
                 }
             }
-            
-            // Primary planned route line ahead (Lighter translucent cyan)
-            if let route = displayedRoute {
-                MapPolyline(route)
-                    .stroke(
-                        Color.cyan.opacity(0.45),
-                        style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
-                    )
+            .safeAreaPadding(.bottom, isActive ? 240 : (selectedMapItem != nil ? 220 : 0))
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .mapStyle(.standard(elevation: .flat))
+            .onTapGesture {
+                onMapTapped()
             }
-            
-            // Actual driven path (Vivid Royal Blue behind user; Orange/Red if deviating)
-            if isActive && locationManager.currentGPSPolyline.count >= 2 {
-                MapPolyline(coordinates: locationManager.currentGPSPolyline)
-                    .stroke(
-                        drivenPathColor,
-                        style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round)
-                    )
-            }
-        }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        .mapStyle(.standard(elevation: .flat))
-        .onTapGesture {
-            onMapTapped()
-        }
-        .onAppear {
-            let center = locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
-            searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
-        }
-        .onChange(of: locationManager.currentLocation?.coordinate.latitude) { _, _ in
-            if let center = locationManager.currentLocation?.coordinate {
+            .gesture(
+                SpatialLongPressGesture(minimumDuration: 0.35)
+                    .onEnded { value in
+                        if !isActive, let coordinate = proxy.convert(value.location, from: .local) {
+                            let generator = UIImpactFeedbackGenerator(style: .medium)
+                            generator.prepare()
+                            generator.impactOccurred()
+                            
+                            searchService.reverseGeocode(coordinate: coordinate) { mapItem in
+                                if let mapItem = mapItem {
+                                    withAnimation(.easeInOut(duration: 0.25)) {
+                                        self.onSelectDestination(mapItem)
+                                    }
+                                }
+                            }
+                        }
+                    }
+            )
+            .onAppear {
+                let center = locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
                 searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
+            }
+            .onChange(of: locationManager.currentLocation?.coordinate.latitude) { _, _ in
+                if let center = locationManager.currentLocation?.coordinate {
+                    searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
+                }
             }
         }
     }
@@ -1320,6 +1376,108 @@ struct ActiveTripBottomDrawerView: View {
         let formatter = DateFormatter()
         formatter.timeStyle = .short
         return formatter.string(from: date)
+    }
+}
+
+// MARK: - Native Directional Navigation Puck View with Rotating Cone Beam & Arrow
+
+struct NativeNavigationPuckView: View {
+    let location: CLLocation?
+    let heading: CLHeading?
+    let destinationCoordinate: CLLocationCoordinate2D?
+    let isActive: Bool
+    
+    /// Live true bearing in degrees (0...360) where phone/vehicle is oriented
+    private var bearing: Double {
+        if let h = heading, h.trueHeading >= 0 {
+            return h.trueHeading
+        } else if let h = heading, h.magneticHeading >= 0 {
+            return h.magneticHeading
+        } else if let loc = location, loc.course >= 0 {
+            return loc.course
+        } else if let loc = location, let dest = destinationCoordinate {
+            // Tangent bearing towards destination
+            let dLon = (dest.longitude - loc.coordinate.longitude) * .pi / 180.0
+            let lat1 = loc.coordinate.latitude * .pi / 180.0
+            let lat2 = dest.latitude * .pi / 180.0
+            let y = sin(dLon) * cos(lat2)
+            let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+            let rawBearing = atan2(y, x) * 180.0 / .pi
+            return (rawBearing + 360.0).truncatingRemainder(dividingBy: 360.0)
+        }
+        return 0.0 // Default North
+    }
+    
+    var body: some View {
+        ZStack {
+            // MARK: - 1. Native Directional Field-of-View Cone (The Flashlight Beam)
+            HeadingBeamShape(aperture: 65)
+                .fill(
+                    RadialGradient(
+                        gradient: Gradient(stops: [
+                            .init(color: Color.cyan.opacity(0.60), location: 0.08),
+                            .init(color: Color.cyan.opacity(0.25), location: 0.45),
+                            .init(color: Color.cyan.opacity(0.00), location: 1.0)
+                        ]),
+                        center: .center,
+                        startRadius: 6,
+                        endRadius: 54
+                    )
+                )
+                .frame(width: 108, height: 108)
+                .rotationEffect(.degrees(bearing))
+                .animation(.easeOut(duration: 0.15), value: bearing)
+            
+            // MARK: - 2. Accuracy Glow & High-Contrast Halo
+            Circle()
+                .fill(Color.cyan.opacity(0.18))
+                .frame(width: 38, height: 38)
+            
+            Circle()
+                .fill(Color.white)
+                .frame(width: 24, height: 24)
+                .shadow(color: Color.black.opacity(0.35), radius: 4, x: 0, y: 2)
+            
+            // MARK: - 3. Royal Blue / Cyan Core
+            Circle()
+                .fill(Color(red: 0.0, green: 0.48, blue: 1.0))
+                .frame(width: 18, height: 18)
+            
+            // MARK: - 4. Direction Navigation Arrow
+            Image(systemName: "location.north.fill")
+                .font(.system(size: 10, weight: .black))
+                .foregroundStyle(.white)
+                .rotationEffect(.degrees(bearing))
+                .animation(.easeOut(duration: 0.15), value: bearing)
+        }
+    }
+}
+
+// MARK: - Native Directional Heading Beam Geometry
+
+struct HeadingBeamShape: Shape {
+    let aperture: Double // Angular span in degrees (e.g. 65°)
+    
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let radius = min(rect.width, rect.height) / 2.0
+        
+        // North is -90 degrees in SwiftUI standard coordinate space
+        let halfSpan = aperture / 2.0
+        let startAngle = Angle.degrees(-90.0 - halfSpan)
+        let endAngle = Angle.degrees(-90.0 + halfSpan)
+        
+        path.move(to: center)
+        path.addArc(
+            center: center,
+            radius: radius,
+            startAngle: startAngle,
+            endAngle: endAngle,
+            clockwise: false
+        )
+        path.closeSubpath()
+        return path
     }
 }
     
