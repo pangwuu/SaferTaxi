@@ -221,8 +221,12 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         initialETA = nil
         lastRecalculationTime = Date.distantPast
         lastEfficiencyEvaluationTime = Date.distantPast
+        lastAutoRerouteEvaluationTime = Date.distantPast
         originalRoute = nil
         originalPolyline = nil
+        approvedRoutes = []
+        approvedPolylines = []
+        smoothedSpeedKmh = 0.0
         isGPXSimulationActive = false
         stopStationaryMonitoringTimer()
     }
@@ -434,6 +438,9 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     private func evaluateDynamicReroute(from currentCoord: CLLocationCoordinate2D, to destCoord: CLLocationCoordinate2D, currentDistToDest: CLLocationDistance) {
         lastAutoRerouteEvaluationTime = Date()
         
+        // Capture minDistanceToDestination at call time so async closure has consistent snapshot
+        let capturedMinDist = self.minDistanceToDestination
+        
         let request = MKDirections.Request()
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: currentCoord))
         request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destCoord))
@@ -452,7 +459,8 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 let newETA = Date().addingTimeInterval(newTravelTime)
                 let etaDelta = newETA.timeIntervalSince(oldETA)
                 
-                let isConverging = self.minDistanceToDestination != nil && currentDistToDest <= (self.minDistanceToDestination! + 100.0)
+                // Use captured snapshot: vehicle is converging if current dist <= snapshot min + 100m
+                let isConverging = capturedMinDist != nil && currentDistToDest <= (capturedMinDist! + 100.0)
                 let isAcceptableEta = etaDelta <= max(180, maxAllowedIncrease)
                 
                 if (isAcceptableEta || isConverging) && !self.isRouteDeviated {
@@ -509,7 +517,9 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 
                 if let routes = response?.routes, !routes.isEmpty {
                     let topRoutes = Array(routes.prefix(3))
-                    if !avoidTolls {
+                    // Only populate approved corridor bundle on initial route calculation,
+                    // not on periodic recalculations (which would discard the original corridors)
+                    if !avoidTolls && self.approvedRoutes.isEmpty {
                         self.approvedRoutes = topRoutes
                         self.approvedPolylines = topRoutes.map { $0.polyline }
                     }

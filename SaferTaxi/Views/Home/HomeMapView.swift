@@ -770,9 +770,10 @@ struct HomeMapCanvasView: View {
     // Computed internally from locationManager — NOT in HomeMapView.body
     private var corridorColor: Color {
         let dist = locationManager.currentOffRouteDistance
-        if showRouteDeviationAlert || dist >= 1000 {
+        let threshold = locationManager.dynamicOffRouteThreshold
+        if showRouteDeviationAlert || dist >= threshold * 2.0 {
             return .red
-        } else if dist >= 500 {
+        } else if dist >= threshold {
             return .orange
         } else {
             return .cyan
@@ -780,7 +781,7 @@ struct HomeMapCanvasView: View {
     }
     
     private var drivenPathColor: Color {
-        if locationManager.currentOffRouteDistance >= 500 {
+        if locationManager.currentOffRouteDistance >= locationManager.dynamicOffRouteThreshold {
             return corridorColor
         } else {
             return Color(red: 0.0, green: 0.48, blue: 1.0)
@@ -1022,13 +1023,13 @@ struct ActiveTripTopCapsuleView: View {
             .padding(.vertical, 10)
             .appleGlassCard(cornerRadius: 16, strokeColor: Color.yellow.opacity(0.4))
             
-        } else if viewModel.locationManager.currentOffRouteDistance >= 300 || viewModel.locationManager.movingAwayStartTime != nil {
-            // Priority 4: Off-Route Notice
+        } else if viewModel.locationManager.currentOffRouteDistance >= viewModel.locationManager.dynamicOffRouteThreshold * 0.6 || viewModel.locationManager.movingAwayStartTime != nil {
+            // Priority 4: Off-Route Notice (threshold scales with speed)
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .font(.caption)
-                Text(viewModel.locationManager.currentOffRouteDistance >= 300 ? "Off Planned Route (+\(Int(viewModel.locationManager.currentOffRouteDistance))m) · Monitoring" : "Heading Away from Destination · Monitoring")
+                Text(viewModel.locationManager.currentOffRouteDistance >= viewModel.locationManager.dynamicOffRouteThreshold * 0.6 ? "Off Planned Route (+\(Int(viewModel.locationManager.currentOffRouteDistance))m) · Monitoring" : "Heading Away from Destination · Monitoring")
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(.orange)
