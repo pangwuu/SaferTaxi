@@ -113,7 +113,9 @@ struct HomeMapView: View {
         }
         .sheet(isPresented: Bindable(viewModel).showTimeExtensionSheet) {
             TimeExtensionSheet(viewModel: viewModel)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.fraction(0.62), .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Color.appBackground)
         }
         .sheet(isPresented: Bindable(viewModel).showLicensePlateScanner) {
             LicensePlateScannerView()
