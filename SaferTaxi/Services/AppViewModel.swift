@@ -746,13 +746,14 @@ class AppViewModel {
     }
     
     private func updateDisplayTimerString() {
-        let hours = Int(remainingTime) / 3600
-        let minutes = (Int(remainingTime) % 3600) / 60
-        let seconds = Int(remainingTime) % 60
-        
-        if hours > 0 {
-            displayTimerString = String(format: "%02d:%02d:%02d", hours, minutes, seconds)
+        let totalSeconds = max(0, Int(remainingTime))
+        if totalSeconds >= 3600 {
+            let hours = min(99, totalSeconds / 3600)
+            let minutes = (totalSeconds % 3600) / 60
+            displayTimerString = String(format: "%02d:%02d", hours, minutes)
         } else {
+            let minutes = totalSeconds / 60
+            let seconds = totalSeconds % 60
             displayTimerString = String(format: "%02d:%02d", minutes, seconds)
         }
     }

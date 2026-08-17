@@ -109,12 +109,12 @@ struct TimeExtensionSheet: View {
                     Slider(value: Binding(
                         get: { Double(selectedMinutes) },
                         set: { selectedMinutes = Int($0) }
-                    ), in: 1...120, step: 1)
+                    ), in: 1...60, step: 1)
                     .tint(.cyan)
                     
                     Button(action: {
-                        if selectedMinutes < 120 {
-                            selectedMinutes = min(120, selectedMinutes + 5)
+                        if selectedMinutes < 60 {
+                            selectedMinutes = min(60, selectedMinutes + 5)
                             feedbackGenerator.impactOccurred()
                         }
                     }) {

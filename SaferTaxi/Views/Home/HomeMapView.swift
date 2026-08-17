@@ -647,27 +647,40 @@ struct HomeMapView: View {
                 }
                 
                 // Start Monitoring Button
+                let isRouteValid = viewModel.locationManager.currentETA != nil && viewModel.locationManager.routeError == nil && !viewModel.locationManager.isCalculatingRoute
+                
                 Button(action: {
-                    let selectedETA: Date
-                    if useTollFreeRoute, let tollETA = viewModel.locationManager.tollFreeETA {
-                        selectedETA = tollETA
-                    } else {
-                        selectedETA = viewModel.locationManager.currentETA ?? Date().addingTimeInterval(15 * 60)
-                    }
-                    withAnimation {
-                        viewModel.startTrip(routeETA: selectedETA)
+                    if let selectedETA = (useTollFreeRoute ? viewModel.locationManager.tollFreeETA : viewModel.locationManager.currentETA) ?? viewModel.locationManager.currentETA {
+                        withAnimation {
+                            viewModel.startTrip(routeETA: selectedETA)
+                        }
                     }
                 }) {
-                    Text(viewModel.locationManager.routeError != nil ? "Route Unavailable" : "Start Monitoring")
+                    Text(isRouteValid ? "Start Monitoring" : (viewModel.locationManager.isCalculatingRoute ? "Calculating Route..." : "Route Unavailable"))
                         .font(.headline)
                         .fontWeight(.black)
-                        .foregroundStyle(viewModel.locationManager.routeError != nil ? .white.opacity(0.6) : .black)
+                        .foregroundStyle(isRouteValid ? .black : .white.opacity(0.6))
                         .frame(maxWidth: .infinity)
                         .frame(height: 56)
-                        .background(viewModel.locationManager.routeError != nil ? Color.gray.opacity(0.3) : Color.orange)
+                        .background(isRouteValid ? Color.orange : Color.gray.opacity(0.3))
                         .clipShape(Capsule())
                 }
-                .disabled(viewModel.locationManager.routeError != nil)
+                .disabled(!isRouteValid)
+                
+                if viewModel.locationManager.routeError != nil {
+                    Button(action: {
+                        let manualETA = Date().addingTimeInterval(15 * 60)
+                        withAnimation {
+                            viewModel.startTrip(routeETA: manualETA)
+                        }
+                    }) {
+                        Text("Start Manual Safe Trip (15m Timer)")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.cyan)
+                    }
+                    .padding(.top, 2)
+                }
             }
             .padding(20)
             .background(Color.panelBackground)

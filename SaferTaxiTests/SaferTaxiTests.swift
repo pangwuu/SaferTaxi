@@ -310,8 +310,14 @@ final class SaferTaxiTests: XCTestCase {
         viewModel.fastForwardTimer(to: 90)
         XCTAssertEqual(viewModel.displayTimerString, "01:30")
         
-        viewModel.fastForwardTimer(to: 3661)
-        XCTAssertEqual(viewModel.displayTimerString, "01:01:01")
+        viewModel.fastForwardTimer(to: 3661) // 1h 1m 1s -> 01:01
+        XCTAssertEqual(viewModel.displayTimerString, "01:01")
+        
+        viewModel.fastForwardTimer(to: 7200) // 2h 0m -> 02:00
+        XCTAssertEqual(viewModel.displayTimerString, "02:00")
+        
+        viewModel.fastForwardTimer(to: 360000) // >99h -> capped at 99:59
+        XCTAssertEqual(viewModel.displayTimerString, "99:59")
         
         viewModel.fastForwardTimer(to: 0)
         XCTAssertEqual(viewModel.displayTimerString, "00:00")

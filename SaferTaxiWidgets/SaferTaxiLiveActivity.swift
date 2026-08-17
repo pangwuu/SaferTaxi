@@ -10,45 +10,46 @@ struct SaferTaxiLiveActivity: Widget {
         } dynamicIsland: { context in
             // MARK: - Dynamic Island Presentation
             DynamicIsland {
-                // Expanded Leading: Icon + Destination + Status Subtitle
+                // Expanded Leading: Icon + 2-Line Status Message (No Destination Name to clear hardware pill)
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(alignment: .center, spacing: 8) {
                         Image(systemName: statusIconName(context.state.status))
                             .foregroundStyle(statusColor(context.state.status))
-                            .font(.system(size: 18, weight: .bold))
+                            .font(.system(size: 20, weight: .bold))
                             .frame(width: 22, height: 22)
                         
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(context.attributes.destinationName)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                            
-                            statusDescription(context.state)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
+                        dynamicIslandStatusView(context.state)
                     }
-                    .padding(.leading, 4)
+                    .padding(.leading, 2)
                 }
                 
-                // Expanded Trailing: Countdown Timer directly above REMAINING label
+                // Expanded Trailing: Countdown Timer flush right-aligned directly above REMAINING
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 1) {
-                        Text(context.state.tripEndDate, style: .timer)
-                            .monospacedDigit()
-                            .font(.system(size: 18, weight: .heavy, design: .rounded))
-                            .foregroundStyle(statusColor(context.state.status))
-                            .frame(width: 70, alignment: .trailing)
+                        if context.state.isOverHour {
+                            Text(context.state.formattedRemainingTime)
+                                .monospacedDigit()
+                                .font(.system(size: 18, weight: .heavy, design: .rounded))
+                                .foregroundStyle(statusColor(context.state.status))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        } else {
+                            Text(context.state.tripEndDate, style: .timer)
+                                .monospacedDigit()
+                                .font(.system(size: 18, weight: .heavy, design: .rounded))
+                                .foregroundStyle(statusColor(context.state.status))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
                         
                         Text("REMAINING")
                             .font(.system(size: 8, weight: .bold))
                             .foregroundStyle(.secondary)
-                            .frame(width: 70, alignment: .trailing)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .frame(width: 70)
-                    .padding(.trailing, 4)
+                    .frame(width: 72)
+                    .padding(.trailing, 2)
                 }
                 
                 // Expanded Bottom: Progress Bar + Action Buttons
@@ -116,13 +117,22 @@ struct SaferTaxiLiveActivity: Widget {
                     .foregroundStyle(statusColor(context.state.status))
                     .font(.caption)
             } compactTrailing: {
-                // MARK: - Compact Trailing (Native OS countdown)
-                Text(context.state.tripEndDate, style: .timer)
-                    .monospacedDigit()
-                    .font(.caption2)
-                    .fontWeight(.bold)
-                    .foregroundStyle(statusColor(context.state.status))
-                    .frame(width: 48)
+                // MARK: - Compact Trailing (Native OS countdown or HH:MM)
+                if context.state.isOverHour {
+                    Text(context.state.formattedRemainingTime)
+                        .monospacedDigit()
+                        .font(.caption2)
+                        .fontWeight(.bold)
+                        .foregroundStyle(statusColor(context.state.status))
+                        .frame(width: 48)
+                } else {
+                    Text(context.state.tripEndDate, style: .timer)
+                        .monospacedDigit()
+                        .font(.caption2)
+                        .fontWeight(.bold)
+                        .foregroundStyle(statusColor(context.state.status))
+                        .frame(width: 48)
+                }
             } minimal: {
                 // MARK: - Minimal Presentation
                 Image(systemName: statusIconName(context.state.status))
@@ -155,7 +165,7 @@ struct LockScreenLiveActivityView: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                         
-                        statusDescription(context.state)
+                        lockScreenStatusDescription(context.state)
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
@@ -164,16 +174,27 @@ struct LockScreenLiveActivityView: View {
                 Spacer(minLength: 8)
                 
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(context.state.tripEndDate, style: .timer)
-                        .monospacedDigit()
-                        .font(.system(size: 20, weight: .heavy, design: .rounded))
-                        .foregroundStyle(statusColor(context.state.status))
-                        .frame(width: 76, alignment: .trailing)
+                    if context.state.isOverHour {
+                        Text(context.state.formattedRemainingTime)
+                            .monospacedDigit()
+                            .font(.system(size: 20, weight: .heavy, design: .rounded))
+                            .foregroundStyle(statusColor(context.state.status))
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    } else {
+                        Text(context.state.tripEndDate, style: .timer)
+                            .monospacedDigit()
+                            .font(.system(size: 20, weight: .heavy, design: .rounded))
+                            .foregroundStyle(statusColor(context.state.status))
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                     
                     Text("REMAINING")
                         .font(.system(size: 8.5, weight: .bold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 76, alignment: .trailing)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .frame(width: 76)
             }
@@ -269,8 +290,95 @@ private func statusColor(_ status: SaferTaxiActivityAttributes.ContentState.Trip
     }
 }
 
+// MARK: - Dynamic Island 2-Line Status View (Max 16 chars per line)
+
 @ViewBuilder
-private func statusDescription(_ state: SaferTaxiActivityAttributes.ContentState) -> some View {
+private func dynamicIslandStatusView(_ state: SaferTaxiActivityAttributes.ContentState) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+        switch state.status {
+        case .onRoute:
+            HStack(spacing: 4) {
+                Circle().fill(Color.green).frame(width: 5, height: 5)
+                Text("On Route")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Color.green)
+            }
+            if let eta = state.etaDate {
+                Text("ETA \(formattedTime(eta))")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("En Route")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        case .deviation:
+            HStack(spacing: 4) {
+                Circle().fill(Color.red).frame(width: 5, height: 5)
+                Text("Off Route")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.red)
+            }
+            Text("SOS in \(state.deviationRemainingSeconds)s")
+                .font(.caption2)
+                .fontWeight(.semibold)
+                .foregroundStyle(.red)
+        case .unscheduledStop:
+            HStack(spacing: 4) {
+                Circle().fill(Color.orange).frame(width: 5, height: 5)
+                Text("Stopped >3m")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.orange)
+            }
+            Text("Tap to Check In")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        case .inefficientRoute:
+            HStack(spacing: 4) {
+                Circle().fill(Color.yellow).frame(width: 5, height: 5)
+                Text("Detour Flagged")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.yellow)
+            }
+            Text("+30% Extra Time")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        case .arrived:
+            HStack(spacing: 4) {
+                Circle().fill(Color.green).frame(width: 5, height: 5)
+                Text("Safely Arrived")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.green)
+            }
+            Text("Trip Complete")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        case .escalation, .sos:
+            HStack(spacing: 4) {
+                Circle().fill(Color.red).frame(width: 5, height: 5)
+                Text("EMERGENCY SOS")
+                    .font(.caption2)
+                    .fontWeight(.heavy)
+                    .foregroundStyle(.red)
+            }
+            Text("Contacts Alerted")
+                .font(.caption2)
+                .fontWeight(.bold)
+                .foregroundStyle(.red)
+        }
+    }
+    .lineLimit(1)
+}
+
+// MARK: - Lock Screen 1-Line Status View
+
+@ViewBuilder
+private func lockScreenStatusDescription(_ state: SaferTaxiActivityAttributes.ContentState) -> some View {
     switch state.status {
     case .onRoute:
         HStack(spacing: 4) {

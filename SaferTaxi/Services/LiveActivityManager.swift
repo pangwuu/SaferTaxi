@@ -31,13 +31,29 @@ final class LiveActivityManager {
             totalPlannedDuration: totalPlannedDuration
         )
         
+        let remainingSeconds = max(0, tripEndDate.timeIntervalSince(Date()))
+        let isOverHour = remainingSeconds >= 3600
+        let formattedRemainingTime: String = {
+            if remainingSeconds >= 3600 {
+                let hours = min(99, Int(remainingSeconds) / 3600)
+                let minutes = (Int(remainingSeconds) % 3600) / 60
+                return String(format: "%02d:%02d", hours, minutes)
+            } else {
+                let minutes = Int(remainingSeconds) / 60
+                let seconds = Int(remainingSeconds) % 60
+                return String(format: "%02d:%02d", minutes, seconds)
+            }
+        }()
+        
         let initialContentState = SaferTaxiActivityAttributes.ContentState(
             status: .onRoute,
             tripEndDate: tripEndDate,
             etaDate: etaDate,
             progressFraction: 1.0,
             offRouteMeters: 0.0,
-            deviationRemainingSeconds: 30
+            deviationRemainingSeconds: 30,
+            formattedRemainingTime: formattedRemainingTime,
+            isOverHour: isOverHour
         )
         
         do {
@@ -62,13 +78,29 @@ final class LiveActivityManager {
     ) {
         guard let activity = currentActivity else { return }
         
+        let remainingSeconds = max(0, tripEndDate.timeIntervalSince(Date()))
+        let isOverHour = remainingSeconds >= 3600
+        let formattedRemainingTime: String = {
+            if remainingSeconds >= 3600 {
+                let hours = min(99, Int(remainingSeconds) / 3600)
+                let minutes = (Int(remainingSeconds) % 3600) / 60
+                return String(format: "%02d:%02d", hours, minutes)
+            } else {
+                let minutes = Int(remainingSeconds) / 60
+                let seconds = Int(remainingSeconds) % 60
+                return String(format: "%02d:%02d", minutes, seconds)
+            }
+        }()
+        
         let updatedState = SaferTaxiActivityAttributes.ContentState(
             status: status,
             tripEndDate: tripEndDate,
             etaDate: etaDate,
             progressFraction: progressFraction,
             offRouteMeters: offRouteMeters,
-            deviationRemainingSeconds: deviationRemainingSeconds
+            deviationRemainingSeconds: deviationRemainingSeconds,
+            formattedRemainingTime: formattedRemainingTime,
+            isOverHour: isOverHour
         )
         
         Task {

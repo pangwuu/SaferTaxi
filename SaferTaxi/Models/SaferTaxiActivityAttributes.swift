@@ -25,6 +25,8 @@ public struct SaferTaxiActivityAttributes: ActivityAttributes {
         public var progressFraction: Double   // 0.0 ... 1.0
         public var offRouteMeters: Double     // Distance deviation in meters
         public var deviationRemainingSeconds: Int // Countdown to auto-SOS when deviating
+        public var formattedRemainingTime: String // Universal 5-char time (e.g. "01:45" or "14:07")
+        public var isOverHour: Bool           // True when >= 3600s remaining
         
         public init(
             status: TripStatus,
@@ -32,7 +34,9 @@ public struct SaferTaxiActivityAttributes: ActivityAttributes {
             etaDate: Date? = nil,
             progressFraction: Double = 0.0,
             offRouteMeters: Double = 0.0,
-            deviationRemainingSeconds: Int = 30
+            deviationRemainingSeconds: Int = 30,
+            formattedRemainingTime: String = "00:00",
+            isOverHour: Bool = false
         ) {
             self.status = status
             self.tripEndDate = tripEndDate
@@ -40,6 +44,8 @@ public struct SaferTaxiActivityAttributes: ActivityAttributes {
             self.progressFraction = progressFraction
             self.offRouteMeters = offRouteMeters
             self.deviationRemainingSeconds = deviationRemainingSeconds
+            self.formattedRemainingTime = formattedRemainingTime
+            self.isOverHour = isOverHour
         }
     }
     
