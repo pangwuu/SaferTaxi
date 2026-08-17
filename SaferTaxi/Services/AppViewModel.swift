@@ -189,7 +189,7 @@ class AppViewModel {
         if let endTime = self.tripEndTime {
             let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
             LiveActivityManager.shared.updateActivity(
-                status: .active,
+                status: .onRoute,
                 tripEndDate: endTime,
                 etaDate: targetETA,
                 progressFraction: progress,
