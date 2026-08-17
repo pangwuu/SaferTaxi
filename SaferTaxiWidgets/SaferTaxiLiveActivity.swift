@@ -23,33 +23,30 @@ struct SaferTaxiLiveActivity: Widget {
                     .padding(.leading, 2)
                 }
                 
-                // Expanded Trailing: Countdown Timer flush right-aligned directly above REMAINING
+                // Expanded Trailing: Countdown Timer centered directly above REMAINING
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 1) {
+                    VStack(alignment: .center, spacing: 1) {
                         if context.state.isOverHour {
                             Text(context.state.formattedRemainingTime)
                                 .monospacedDigit()
                                 .font(.system(size: 18, weight: .heavy, design: .rounded))
                                 .foregroundStyle(statusColor(context.state.status))
                                 .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
                         } else {
                             Text(context.state.tripEndDate, style: .timer)
                                 .monospacedDigit()
                                 .font(.system(size: 18, weight: .heavy, design: .rounded))
                                 .foregroundStyle(statusColor(context.state.status))
                                 .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
                         }
                         
                         Text("REMAINING")
                             .font(.system(size: 8, weight: .bold))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .frame(width: 72)
-                    .padding(.trailing, 2)
+                    .frame(width: 68)
+                    .padding(.trailing, 4)
                 }
                 
                 // Expanded Bottom: Progress Bar + Action Buttons
@@ -173,30 +170,28 @@ struct LockScreenLiveActivityView: View {
                 
                 Spacer(minLength: 8)
                 
-                VStack(alignment: .trailing, spacing: 1) {
+                VStack(alignment: .center, spacing: 1) {
                     if context.state.isOverHour {
                         Text(context.state.formattedRemainingTime)
                             .monospacedDigit()
                             .font(.system(size: 20, weight: .heavy, design: .rounded))
                             .foregroundStyle(statusColor(context.state.status))
                             .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
                     } else {
                         Text(context.state.tripEndDate, style: .timer)
                             .monospacedDigit()
                             .font(.system(size: 20, weight: .heavy, design: .rounded))
                             .foregroundStyle(statusColor(context.state.status))
                             .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     
                     Text("REMAINING")
                         .font(.system(size: 8.5, weight: .bold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .frame(width: 76)
+                .frame(width: 72)
+                .padding(.trailing, 4)
             }
             
             // Clean Progress Bar (no timestamp sub-labels)
