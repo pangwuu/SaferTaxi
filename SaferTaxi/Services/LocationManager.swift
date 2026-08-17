@@ -261,7 +261,6 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         smoothedSpeedKmh = 0.0
         currentHeading = nil
         isGPXSimulationActive = false
-        stopStationaryMonitoringTimer()
     }
     
     var isGPXSimulationActive: Bool = false
