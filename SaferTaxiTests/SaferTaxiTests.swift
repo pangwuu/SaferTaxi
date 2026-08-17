@@ -1142,4 +1142,23 @@ final class SaferTaxiTests: XCTestCase {
         
         XCTAssertEqual(lm.routeHistory.count, 1, "routeHistory must be capped at 1 previous route to avoid GPU buffer thrashing")
     }
+    
+    func testLocationAuthorizationWhenInUseAndAlways() {
+        let lm = viewModel.locationManager
+        
+        lm.authorizationStatus = .authorizedWhenInUse
+        XCTAssertTrue(lm.isLocationAuthorized, "authorizedWhenInUse must be treated as fully authorized for safety tracking")
+        
+        lm.authorizationStatus = .authorizedAlways
+        XCTAssertTrue(lm.isLocationAuthorized, "authorizedAlways must be treated as fully authorized")
+        
+        lm.authorizationStatus = .denied
+        XCTAssertFalse(lm.isLocationAuthorized, "denied must not be authorized")
+        
+        lm.authorizationStatus = .restricted
+        XCTAssertFalse(lm.isLocationAuthorized, "restricted must not be authorized")
+        
+        lm.authorizationStatus = .notDetermined
+        XCTAssertFalse(lm.isLocationAuthorized, "notDetermined must not be authorized")
+    }
 }

@@ -27,7 +27,7 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>SaferTaxi requires background location access to verify you arrive safely and update your ride timer.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>SaferTaxi requires location access to search destinations and track your ride.</string>
+	<string>SaferTaxi monitors your route in real-time during active trips to detect deviations, track arrival ETAs, and protect your safety.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

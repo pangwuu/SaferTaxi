@@ -99,8 +99,12 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     var originalRoute: MKRoute? = nil
     var originalPolyline: MKPolyline? = nil
     
+    var isLocationAuthorized: Bool {
+        authorizationStatus == .authorizedWhenInUse || authorizationStatus == .authorizedAlways
+    }
+    
     var isLocationAvailable: Bool {
-        authorizationStatus != .denied && authorizationStatus != .restricted && currentLocation != nil
+        isLocationAuthorized && currentLocation != nil
     }
     
     // Energy Optimization Tracking
@@ -175,8 +179,19 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         }
     }
     
-    private func checkStationaryTimeout() {
-        guard let startTime = stationaryStartTime, !isUnscheduledStopDetected else { return }
+    private func updateMovingAwayCorridorScaling() {
+        let speed = (currentLocation?.speed ?? 0) * 3.6
+        if speed > 70 {
+            dynamicOffRouteThreshold = 1200.0
+        } else if speed > 40 {
+            dynamicOffRouteThreshold = 800.0
+        } else {
+            dynamicOffRouteThreshold = 500.0
+        }
+        movingAwayThreshold = dynamicOffRouteThreshold * 1.5
+    }
+    
+    private func checkStationaryStatus(current: CLLocation, startTime: Date) {
         if (Date().timeIntervalSince(startTime) * simulationSpeedMultiplier) >= 180 {
             isUnscheduledStopDetected = true
             NotificationCenter.default.post(name: .unscheduledStopDetected, object: nil)
@@ -191,7 +206,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     @objc func refreshAuthorizationStatus() {
         DispatchQueue.main.async {
             self.authorizationStatus = self.locationManager.authorizationStatus
-            if self.authorizationStatus == .authorizedAlways || self.authorizationStatus == .authorizedWhenInUse {
+            if self.isLocationAuthorized {
                 self.locationManager.startUpdatingLocation()
             }
         }
@@ -199,8 +214,8 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     
     func requestPermissions() {
         if authorizationStatus == .notDetermined {
-            locationManager.requestAlwaysAuthorization()
-        } else if authorizationStatus == .authorizedWhenInUse || authorizationStatus == .denied || authorizationStatus == .restricted {
+            locationManager.requestWhenInUseAuthorization()
+        } else if authorizationStatus == .denied || authorizationStatus == .restricted {
             openAppSettings()
         }
         

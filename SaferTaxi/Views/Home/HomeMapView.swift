@@ -439,38 +439,6 @@ struct HomeMapView: View {
             .cornerRadius(10)
             .padding(.horizontal, 16)
             .padding(.bottom, 6)
-        } else if status == .authorizedWhenInUse {
-            HStack(spacing: 8) {
-                Image(systemName: "info.circle.fill")
-                    .foregroundStyle(.orange)
-                Text("Background Tracking Limited: Change to 'Always' in iOS Settings.")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Color.primaryText)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.orange.opacity(0.2))
-            .cornerRadius(10)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 6)
-        } else if status == .notDetermined {
-            HStack(spacing: 8) {
-                Image(systemName: "questionmark.circle.fill")
-                    .foregroundStyle(.orange)
-                Text("Location Permission Needed: Set to 'Always' in iOS Settings.")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Color.primaryText)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.orange.opacity(0.2))
-            .cornerRadius(10)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 6)
         } else if viewModel.locationManager.currentLocation == nil {
             HStack(spacing: 8) {
                 Image(systemName: "location.slash")

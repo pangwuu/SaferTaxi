@@ -27,7 +27,7 @@ struct PermissionsView: View {
                 
                 Spacer()
                 
-                // Permission Card 1: Always Location
+                // Permission Card 1: Location Access
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         ZStack {
@@ -39,12 +39,12 @@ struct PermissionsView: View {
                                 .foregroundStyle(.blue)
                         }
                         
-                        Text("Always Location Access")
+                        Text("Location Access")
                             .font(.headline)
                             .foregroundStyle(Color.primaryLabel)
                         Spacer()
                         
-                        if isAlwaysLocationGranted {
+                        if isLocationGranted {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.title3)
                                 .foregroundStyle(.green)
@@ -52,7 +52,7 @@ struct PermissionsView: View {
                             Button(action: {
                                 locationManager.requestPermissions()
                             }) {
-                                Text(isWhenInUseOnly || isDenied ? "Open Settings" : "Grant Always")
+                                Text(isDenied ? "Open Settings" : "Grant Access")
                                     .font(.subheadline)
                                     .fontWeight(.bold)
                             }
@@ -61,20 +61,20 @@ struct PermissionsView: View {
                         }
                     }
                     
-                    Text("Select 'Always Allow' location access. SaferTaxi monitors route progress and updates your safety timer in the background even when your screen is locked.")
+                    Text("SaferTaxi monitors route progress, detects detours, and updates your safety timer in real-time while your trip is active.")
                         .font(.subheadline)
                         .foregroundStyle(Color.secondaryLabel)
                     
-                    if isWhenInUseOnly || isDenied {
+                    if isDenied {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                            Text(isDenied ? "Location permission is denied. Tap 'Open Settings' to enable location." : "Set to 'While In Use'. Tap 'Open Settings' and select 'Always' so monitoring continues when app is locked.")
+                                .foregroundStyle(.red)
+                            Text("Location permission is denied. Tap 'Open Settings' to enable location.")
                                 .font(.caption)
                                 .foregroundStyle(Color.primaryLabel)
                         }
                         .padding(12)
-                        .background(Color.orange.opacity(0.12))
+                        .background(Color.red.opacity(0.12))
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 }
@@ -146,12 +146,8 @@ struct PermissionsView: View {
         }
     }
     
-    private var isAlwaysLocationGranted: Bool {
-        locationManager.authorizationStatus == .authorizedAlways
-    }
-    
-    private var isWhenInUseOnly: Bool {
-        locationManager.authorizationStatus == .authorizedWhenInUse
+    private var isLocationGranted: Bool {
+        locationManager.authorizationStatus == .authorizedWhenInUse || locationManager.authorizationStatus == .authorizedAlways
     }
     
     private var isDenied: Bool {
@@ -159,6 +155,6 @@ struct PermissionsView: View {
     }
     
     private var bothGranted: Bool {
-        isAlwaysLocationGranted && notificationManager.isNotificationAuthorized
+        isLocationGranted && notificationManager.isNotificationAuthorized
     }
 }

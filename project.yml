@@ -24,7 +24,7 @@ targets:
       path: SaferTaxi/Info.plist
       properties:
         NSLocationAlwaysAndWhenInUseUsageDescription: "SaferTaxi requires background location access to verify you arrive safely and update your ride timer."
-        NSLocationWhenInUseUsageDescription: "SaferTaxi requires location access to search destinations and track your ride."
+        NSLocationWhenInUseUsageDescription: "SaferTaxi monitors your route in real-time during active trips to detect deviations, track arrival ETAs, and protect your safety."
         NSFaceIDUsageDescription: "SaferTaxi uses FaceID to verify you are the one ending the trip."
         NSCameraUsageDescription: "SaferTaxi requires camera access to scan and verify taxi license plates and medallions."
         UIBackgroundModes:

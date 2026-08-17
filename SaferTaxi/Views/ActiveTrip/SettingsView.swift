@@ -17,22 +17,19 @@ struct SettingsView: View {
     @State private var requireBiometrics: Bool = false
     @State private var isAuthenticatingToggle = false
     
-    private var isAlwaysLocation: Bool {
-        viewModel.locationManager.authorizationStatus == .authorizedAlways
+    private var isLocationAuthorized: Bool {
+        viewModel.locationManager.isLocationAuthorized
     }
     
-    private var isWhenInUseOrDenied: Bool {
-        viewModel.locationManager.authorizationStatus == .authorizedWhenInUse ||
+    private var isDenied: Bool {
         viewModel.locationManager.authorizationStatus == .denied ||
         viewModel.locationManager.authorizationStatus == .restricted
     }
     
     private var locationStatusText: String {
         switch viewModel.locationManager.authorizationStatus {
-        case .authorizedAlways:
-            return "Always Allow (Optimal)"
-        case .authorizedWhenInUse:
-            return "While In Use (Background monitoring limited)"
+        case .authorizedAlways, .authorizedWhenInUse:
+            return "Enabled (Active Trip Protection)"
         case .denied, .restricted:
             return "Denied - Please enable in iOS Settings"
         case .notDetermined:
@@ -56,17 +53,21 @@ struct SettingsView: View {
                                 .font(.body)
                             Text(locationStatusText)
                                 .font(.caption)
-                                .foregroundStyle(isAlwaysLocation ? .green : .orange)
+                                .foregroundStyle(isLocationAuthorized ? .green : (isDenied ? .red : .orange))
                         }
                         Spacer()
-                        if !isAlwaysLocation {
-                            Button(isWhenInUseOrDenied ? "Open Settings" : "Grant Always") {
+                        if !isLocationAuthorized {
+                            Button(isDenied ? "Open Settings" : "Grant Access") {
                                 viewModel.locationManager.requestPermissions()
                             }
                             .font(.caption)
                             .fontWeight(.semibold)
                             .buttonStyle(.bordered)
                             .tint(.blue)
+                        } else {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.body)
+                                .foregroundStyle(.green)
                         }
                     }
                     
