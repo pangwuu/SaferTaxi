@@ -23,30 +23,56 @@ struct SaferTaxiLiveActivity: Widget {
                     .padding(.leading, 2)
                 }
                 
-                // Expanded Trailing: Countdown Timer centered directly above REMAINING
+                // Expanded Trailing: Countdown Timer or SOS ACTIVE badge
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .center, spacing: 1) {
-                        if context.state.isOverHour {
-                            Text(context.state.formattedRemainingTime)
-                                .monospacedDigit()
-                                .font(.system(size: 18, weight: .heavy, design: .rounded))
-                                .foregroundStyle(statusColor(context.state.status))
-                                .lineLimit(1)
-                        } else {
-                            Text(context.state.tripEndDate, style: .timer)
-                                .monospacedDigit()
-                                .font(.system(size: 18, weight: .heavy, design: .rounded))
-                                .foregroundStyle(statusColor(context.state.status))
+                    if context.state.status == .escalation || context.state.status == .sos {
+                        VStack(alignment: .center, spacing: 2) {
+                            Image(systemName: "exclamationmark.shield.fill")
+                                .font(.system(size: 20, weight: .black))
+                                .foregroundStyle(.red)
+                            Text("ACTIVE")
+                                .font(.system(size: 8.5, weight: .heavy))
+                                .foregroundStyle(.red)
                                 .lineLimit(1)
                         }
-                        
-                        Text("REMAINING")
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        .frame(width: 68)
+                        .padding(.trailing, 4)
+                    } else if context.state.status == .arrived {
+                        VStack(alignment: .center, spacing: 2) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundStyle(.green)
+                            Text("ARRIVED")
+                                .font(.system(size: 8.5, weight: .heavy))
+                                .foregroundStyle(.green)
+                                .lineLimit(1)
+                        }
+                        .frame(width: 68)
+                        .padding(.trailing, 4)
+                    } else {
+                        VStack(alignment: .center, spacing: 1) {
+                            if context.state.isOverHour {
+                                Text(context.state.formattedRemainingTime)
+                                    .monospacedDigit()
+                                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(statusColor(context.state.status))
+                                    .lineLimit(1)
+                            } else {
+                                Text(context.state.tripEndDate, style: .timer)
+                                    .monospacedDigit()
+                                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(statusColor(context.state.status))
+                                    .lineLimit(1)
+                            }
+                            
+                            Text("REMAINING")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        .frame(width: 68)
+                        .padding(.trailing, 4)
                     }
-                    .frame(width: 68)
-                    .padding(.trailing, 4)
                 }
                 
                 // Expanded Bottom: Progress Bar + Action Buttons
@@ -114,8 +140,19 @@ struct SaferTaxiLiveActivity: Widget {
                     .foregroundStyle(statusColor(context.state.status))
                     .font(.caption)
             } compactTrailing: {
-                // MARK: - Compact Trailing (Native OS countdown or HH:MM)
-                if context.state.isOverHour {
+                // MARK: - Compact Trailing (Native OS countdown, HH:MM, or SOS badge)
+                if context.state.status == .escalation || context.state.status == .sos {
+                    Text("SOS")
+                        .font(.caption2)
+                        .fontWeight(.black)
+                        .foregroundStyle(.red)
+                        .frame(width: 36)
+                } else if context.state.status == .arrived {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.green)
+                        .frame(width: 36)
+                } else if context.state.isOverHour {
                     Text(context.state.formattedRemainingTime)
                         .monospacedDigit()
                         .font(.caption2)
@@ -170,28 +207,54 @@ struct LockScreenLiveActivityView: View {
                 
                 Spacer(minLength: 8)
                 
-                VStack(alignment: .center, spacing: 1) {
-                    if context.state.isOverHour {
-                        Text(context.state.formattedRemainingTime)
-                            .monospacedDigit()
-                            .font(.system(size: 20, weight: .heavy, design: .rounded))
-                            .foregroundStyle(statusColor(context.state.status))
-                            .lineLimit(1)
-                    } else {
-                        Text(context.state.tripEndDate, style: .timer)
-                            .monospacedDigit()
-                            .font(.system(size: 20, weight: .heavy, design: .rounded))
-                            .foregroundStyle(statusColor(context.state.status))
+                if context.state.status == .escalation || context.state.status == .sos {
+                    VStack(alignment: .center, spacing: 2) {
+                        Image(systemName: "exclamationmark.shield.fill")
+                            .font(.system(size: 22, weight: .black))
+                            .foregroundStyle(.red)
+                        Text("ACTIVE")
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(.red)
                             .lineLimit(1)
                     }
-                    
-                    Text("REMAINING")
-                        .font(.system(size: 8.5, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    .frame(width: 72)
+                    .padding(.trailing, 4)
+                } else if context.state.status == .arrived {
+                    VStack(alignment: .center, spacing: 2) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(.green)
+                        Text("ARRIVED")
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(.green)
+                            .lineLimit(1)
+                    }
+                    .frame(width: 72)
+                    .padding(.trailing, 4)
+                } else {
+                    VStack(alignment: .center, spacing: 1) {
+                        if context.state.isOverHour {
+                            Text(context.state.formattedRemainingTime)
+                                .monospacedDigit()
+                                .font(.system(size: 20, weight: .heavy, design: .rounded))
+                                .foregroundStyle(statusColor(context.state.status))
+                                .lineLimit(1)
+                        } else {
+                            Text(context.state.tripEndDate, style: .timer)
+                                .monospacedDigit()
+                                .font(.system(size: 20, weight: .heavy, design: .rounded))
+                                .foregroundStyle(statusColor(context.state.status))
+                                .lineLimit(1)
+                        }
+                        
+                        Text("REMAINING")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .frame(width: 72)
+                    .padding(.trailing, 4)
                 }
-                .frame(width: 72)
-                .padding(.trailing, 4)
             }
             
             // Clean Progress Bar (no timestamp sub-labels)
@@ -407,7 +470,7 @@ private func lockScreenStatusDescription(_ state: SaferTaxiActivityAttributes.Co
             Circle()
                 .fill(Color.orange)
                 .frame(width: 6, height: 6)
-            Text("Stationary >3m · Tap to check in")
+            Text("Stationary for more than 3m · Tap to check in")
                 .font(.caption2)
                 .fontWeight(.semibold)
                 .foregroundStyle(.orange)
