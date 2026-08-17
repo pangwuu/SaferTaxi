@@ -290,55 +290,30 @@ private func statusDescription(_ state: SaferTaxiActivityAttributes.ContentState
             }
         }
     case .deviation:
-        HStack(spacing: 4) {
-            Image(systemName: "exclamationmark.circle.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(.red)
-            Text("Off Route · SOS in \(state.deviationRemainingSeconds)s")
-                .font(.caption2)
-                .fontWeight(.bold)
-                .foregroundStyle(.red)
-        }
+        Text("Off Route · SOS in \(state.deviationRemainingSeconds)s")
+            .font(.caption2)
+            .fontWeight(.bold)
+            .foregroundStyle(.red)
     case .unscheduledStop:
-        HStack(spacing: 4) {
-            Image(systemName: "pause.circle.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(.orange)
-            Text("Stopped >3m · Check In")
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .foregroundStyle(.orange)
-        }
+        Text("Stationary >3m · Tap to check in")
+            .font(.caption2)
+            .fontWeight(.semibold)
+            .foregroundStyle(.orange)
     case .inefficientRoute:
-        HStack(spacing: 4) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(.yellow)
-            Text("Detour Flagged · +30% Time")
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .foregroundStyle(.yellow)
-        }
+        Text("Detour Flagged · +30% Time")
+            .font(.caption2)
+            .fontWeight(.semibold)
+            .foregroundStyle(.yellow)
     case .arrived:
-        HStack(spacing: 4) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(.green)
-            Text("Arrived at Destination")
-                .font(.caption2)
-                .fontWeight(.bold)
-                .foregroundStyle(.green)
-        }
+        Text("Safely Arrived · Trip Complete")
+            .font(.caption2)
+            .fontWeight(.bold)
+            .foregroundStyle(.green)
     case .escalation, .sos:
-        HStack(spacing: 4) {
-            Image(systemName: "exclamationmark.shield.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(.red)
-            Text("EMERGENCY SOS ACTIVE")
-                .font(.caption2)
-                .fontWeight(.heavy)
-                .foregroundStyle(.red)
-        }
+        Text("EMERGENCY SOS ACTIVE")
+            .font(.caption2)
+            .fontWeight(.heavy)
+            .foregroundStyle(.red)
     }
 }
 
