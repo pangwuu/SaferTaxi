@@ -574,19 +574,27 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     
     var etaDelayThreshold: TimeInterval = 60
     
-    func recalculateRouteAndETA(force: Bool = false, isAcceptedDetour: Bool = false) {
-        guard let dest = destinationCoordinate else { return }
+    func recalculateRouteAndETA(force: Bool = false, isAcceptedDetour: Bool = false, completion: ((MKRoute?, Date?) -> Void)? = nil) {
+        guard let dest = destinationCoordinate else {
+            completion?(nil, nil)
+            return
+        }
         if !force && consecutiveRouteFailures >= maxRouteRetries {
+            completion?(nil, nil)
             return
         }
         if !force && currentETA != nil && Date().timeIntervalSince(lastRecalculationTime) < 30 {
+            completion?(currentRoute, currentETA)
             return
         }
         lastRecalculationTime = Date()
         
         // Default route
         calculateRoute(to: dest) { [weak self] route, eta, error in
-            guard let self = self else { return }
+            guard let self = self else {
+                completion?(nil, nil)
+                return
+            }
             if let route = route, let eta = eta {
                 if isAcceptedDetour, let oldRoute = self.currentRoute, oldRoute !== route {
                     if !self.routeHistory.contains(where: { $0 === oldRoute }) {
@@ -618,11 +626,13 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     self.initialETA = eta
                     self.initialExpectedTravelTime = route.expectedTravelTime
                 }
+                completion?(route, eta)
             } else {
                 self.currentRoute = nil
                 self.currentETA = nil
                 self.consecutiveRouteFailures += 1
                 self.routeError = error?.localizedDescription ?? "Directions unavailable for this location"
+                completion?(nil, nil)
             }
         }
         

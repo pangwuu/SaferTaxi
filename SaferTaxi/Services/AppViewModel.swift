@@ -295,18 +295,18 @@ class AppViewModel {
         locationManager.movingAwayStartTime = nil
         locationManager.currentOffRouteDistance = 0
         
-        locationManager.recalculateRouteAndETA(force: true, isAcceptedDetour: true)
-        if let newETA = locationManager.currentETA {
+        locationManager.recalculateRouteAndETA(force: true, isAcceptedDetour: true) { [weak self] _, newETA in
+            guard let self = self, let newETA = newETA else { return }
             let travelTime = max(60, newETA.timeIntervalSince(Date()))
             let proportionalBuffer = ceil(travelTime * 0.10)
-            let settingsBuffer = TimeInterval(settings.safetyBufferMinutes * 60)
+            let settingsBuffer = TimeInterval(self.settings.safetyBufferMinutes * 60)
             let safetyBuffer = max(settingsBuffer, proportionalBuffer)
             let newEndTime = Date().addingTimeInterval(travelTime + safetyBuffer)
             
             self.targetETA = newETA
             self.tripEndTime = newEndTime
             self.remainingTime = max(0, newEndTime.timeIntervalSince(Date()))
-            self.totalTripDuration = self.remainingTime
+            self.totalTripDuration = max(self.totalTripDuration, self.remainingTime)
             self.notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
             self.updateDisplayTimerString()
             
