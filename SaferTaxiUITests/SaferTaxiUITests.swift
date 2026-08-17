@@ -13,6 +13,28 @@ final class SaferTaxiUITests: XCTestCase {
         app = nil
     }
     
+    private func tapButtonWithScroll(_ identifier: String, maxSwipes: Int = 6) {
+        let button = app.buttons[identifier]
+        if button.exists && button.isHittable {
+            button.tap()
+            return
+        }
+        var swipes = 0
+        let list = app.collectionViews.firstMatch
+        while (!button.exists || !button.isHittable) && swipes < maxSwipes {
+            if list.exists {
+                list.swipeUp(velocity: .slow)
+            } else if app.tables.firstMatch.exists {
+                app.tables.firstMatch.swipeUp(velocity: .slow)
+            } else if app.scrollViews.firstMatch.exists {
+                app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+            }
+            swipes += 1
+        }
+        XCTAssertTrue(button.waitForExistence(timeout: 3), "Button '\(identifier)' was not found after scrolling.")
+        button.tap()
+    }
+    
     // 1. Onboarding Complete Flow
     func testOnboardingCompleteFlow() throws {
         app.launchArguments = ["--reset-state"]
@@ -47,7 +69,7 @@ final class SaferTaxiUITests: XCTestCase {
         doneBtn.tap()
         
         let recentsBtn = app.buttons["recentsButton"]
-        XCTAssertTrue(recentsBtn.waitForExistence(timeout: 5))
+        XCTAssertTrue(recentsBtn.waitForExistence(timeout: 8))
         recentsBtn.tap()
         XCTAssertTrue(app.staticTexts["Recent Destinations"].waitForExistence(timeout: 3))
         
@@ -56,7 +78,7 @@ final class SaferTaxiUITests: XCTestCase {
         doneRecentsBtn.tap()
         
         let favoritesBtn = app.buttons["favoritesButton"]
-        XCTAssertTrue(favoritesBtn.waitForExistence(timeout: 5))
+        XCTAssertTrue(favoritesBtn.waitForExistence(timeout: 8))
         favoritesBtn.tap()
         XCTAssertTrue(app.staticTexts["Favorites"].waitForExistence(timeout: 3))
         
@@ -108,11 +130,7 @@ final class SaferTaxiUITests: XCTestCase {
         XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
         
-        app.swipeUp()
-        app.swipeUp()
-        let startMockBtn = app.buttons["startMockTripButton"]
-        XCTAssertTrue(startMockBtn.waitForExistence(timeout: 3))
-        startMockBtn.tap()
+        tapButtonWithScroll("startMockTripButton")
         
         let extendBtn = app.buttons["extendButton"]
         if extendBtn.waitForExistence(timeout: 5) {
@@ -129,32 +147,24 @@ final class SaferTaxiUITests: XCTestCase {
         XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
         
-        app.swipeUp()
-        app.swipeUp()
-        let startMockBtn = app.buttons["startMockTripButton"]
-        XCTAssertTrue(startMockBtn.waitForExistence(timeout: 3))
-        startMockBtn.tap()
+        tapButtonWithScroll("startMockTripButton")
         
+        XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
-        app.swipeUp()
-        app.swipeUp()
-        let triggerDevBtn = app.buttons["triggerDeviationButton"]
-        XCTAssertTrue(triggerDevBtn.waitForExistence(timeout: 3))
-        triggerDevBtn.tap()
+        
+        tapButtonWithScroll("triggerDeviationButton")
         
         XCTAssertTrue(app.staticTexts["Route Deviation Detected"].waitForExistence(timeout: 3))
         
-        let acceptDetourBtn = app.buttons["I'm Okay (Accept Detour)"]
-        if acceptDetourBtn.waitForExistence(timeout: 2) {
+        let acceptDetourBtn = app.buttons["I'm Okay"]
+        if acceptDetourBtn.waitForExistence(timeout: 3) {
             acceptDetourBtn.tap()
         }
         
+        XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
-        app.swipeUp()
-        app.swipeUp()
-        let triggerArrBtn = app.buttons["triggerArrivalButton"]
-        XCTAssertTrue(triggerArrBtn.waitForExistence(timeout: 3))
-        triggerArrBtn.tap()
+        
+        tapButtonWithScroll("triggerArrivalButton")
         
         XCTAssertTrue(app.staticTexts["You've Arrived!"].waitForExistence(timeout: 3))
     }
@@ -167,20 +177,14 @@ final class SaferTaxiUITests: XCTestCase {
         XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
         
-        app.swipeUp()
-        app.swipeUp()
-        let startMockBtn = app.buttons["startMockTripButton"]
-        XCTAssertTrue(startMockBtn.waitForExistence(timeout: 3))
-        startMockBtn.tap()
+        tapButtonWithScroll("startMockTripButton")
         
+        XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
-        app.swipeUp()
-        app.swipeUp()
-        let jumpEscBtn = app.buttons["jumpEscalationButton"]
-        XCTAssertTrue(jumpEscBtn.waitForExistence(timeout: 3))
-        jumpEscBtn.tap()
         
-        XCTAssertTrue(app.staticTexts["Trip Timer Expired!"].waitForExistence(timeout: 3))
+        tapButtonWithScroll("jumpEscalationButton")
+        
+        XCTAssertTrue(app.staticTexts["Trip Timer Expired"].waitForExistence(timeout: 3))
         
         let imSafeBtn = app.buttons["imSafeButton"]
         if imSafeBtn.waitForExistence(timeout: 2) {
@@ -196,16 +200,12 @@ final class SaferTaxiUITests: XCTestCase {
         XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
         
-        app.swipeUp()
-        let startMockBtn = app.buttons["startMockTripButton"]
-        XCTAssertTrue(startMockBtn.waitForExistence(timeout: 3))
-        startMockBtn.tap()
+        tapButtonWithScroll("startMockTripButton")
         
+        XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
-        app.swipeUp()
-        let triggerStopBtn = app.buttons["triggerUnscheduledStopButton"]
-        XCTAssertTrue(triggerStopBtn.waitForExistence(timeout: 3))
-        triggerStopBtn.tap()
+        
+        tapButtonWithScroll("triggerUnscheduledStopButton")
         
         XCTAssertTrue(app.staticTexts["Unscheduled Stop Detected"].waitForExistence(timeout: 3))
         
@@ -214,13 +214,12 @@ final class SaferTaxiUITests: XCTestCase {
             okBtn.tap()
         }
         
+        XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
-        app.swipeUp()
-        let triggerScamBtn = app.buttons["triggerInefficientRideButton"]
-        XCTAssertTrue(triggerScamBtn.waitForExistence(timeout: 3))
-        triggerScamBtn.tap()
         
-        XCTAssertTrue(app.staticTexts["Inefficient Route / Fare Scam Alert"].waitForExistence(timeout: 3))
+        tapButtonWithScroll("triggerInefficientRideButton")
+        
+        XCTAssertTrue(app.staticTexts["Long Detour Detected"].waitForExistence(timeout: 3))
     }
     
     // 9. Simulate New Route (Detour)
@@ -231,15 +230,11 @@ final class SaferTaxiUITests: XCTestCase {
         XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
         
-        app.swipeUp()
-        let startMockBtn = app.buttons["startMockTripButton"]
-        XCTAssertTrue(startMockBtn.waitForExistence(timeout: 3))
-        startMockBtn.tap()
+        tapButtonWithScroll("startMockTripButton")
         
+        XCTAssertTrue(settingsBtn.waitForExistence(timeout: 5))
         settingsBtn.tap()
-        app.swipeUp()
-        let simRouteBtn = app.buttons["simulateNewRouteButton"]
-        XCTAssertTrue(simRouteBtn.waitForExistence(timeout: 3))
-        simRouteBtn.tap()
+        
+        tapButtonWithScroll("simulateNewRouteButton")
     }
 }

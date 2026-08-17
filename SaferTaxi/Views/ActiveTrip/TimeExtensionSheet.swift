@@ -8,8 +8,8 @@ struct TimeExtensionSheet: View {
     @State private var feedbackGenerator = UIImpactFeedbackGenerator(style: .medium)
     
     let quickPresets: [(String, String, Int, Color)] = [
-        ("Gas / Pit Stop", "fuelpump.fill", 5, Color.orange),
-        ("Coffee / Drive-Thru", "cup.and.saucer.fill", 10, Color.brown),
+        ("Petrol", "fuelpump.fill", 5, Color.orange),
+        ("Coffee", "cup.and.saucer.fill", 10, Color.brown),
         ("Traffic Delay", "car.2.fill", 15, Color.cyan),
         ("Highway Detour", "map.fill", 30, Color.indigo)
     ]

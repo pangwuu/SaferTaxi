@@ -419,12 +419,12 @@ private func dynamicIslandStatusView(_ state: SaferTaxiActivityAttributes.Conten
         case .escalation, .sos:
             HStack(spacing: 4) {
                 Circle().fill(Color.red).frame(width: 5, height: 5)
-                Text("EMERGENCY SOS")
+                Text("SOS")
                     .font(.caption2)
                     .fontWeight(.heavy)
                     .foregroundStyle(.red)
             }
-            Text("Contacts Alerted")
+            Text("Check-in now")
                 .font(.caption2)
                 .fontWeight(.bold)
                 .foregroundStyle(.red)
