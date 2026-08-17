@@ -385,11 +385,13 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 )
             }
             
-            // Update 15-second EMA smoothed speed
-            if smoothedSpeedKmh == 0.0 {
+            // Speedometer: instant zero on stop (< 1.5 km/h or invalid accuracy) + responsive 0.35 EMA filter
+            if speedKmh < 1.5 || location.speedAccuracy < 0 {
+                smoothedSpeedKmh = 0.0
+            } else if smoothedSpeedKmh == 0.0 {
                 smoothedSpeedKmh = speedKmh
-            } else if speedKmh > 0 {
-                smoothedSpeedKmh = (0.15 * speedKmh) + (0.85 * smoothedSpeedKmh)
+            } else {
+                smoothedSpeedKmh = (0.35 * speedKmh) + (0.65 * smoothedSpeedKmh)
             }
             
             // Route deviation spatial checks against approved multi-route corridor bundle
@@ -422,10 +424,10 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 minDistanceToDestination = distToDest
             }
             
-            // Moving away detection: distance has increased > 150m from closest point reached
-            let isMovingAway = (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + 150.0)
+            // Highway Curve Immunity: Only check 'moving away' if vehicle is ALREADY outside the approved corridor bundle
             let isOffRoute = currentOffRouteDistance > dynamicOffRouteThreshold
-            let isDeviating = isMovingAway || isOffRoute
+            let isMovingAway = isOffRoute && (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + 150.0)
+            let isDeviating = isOffRoute
             
             var willFireDeviationAlert = false
             var deviationSeconds = 0
@@ -442,14 +444,17 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     }
                 }
                 
-                // Dynamic Auto-Reroute Check (Option 2 & Convergence Gate)
-                // When off-route without moving away from destination, attempt quiet dynamic rerouting
+                // Dynamic Auto-Reroute Check: When off-route, attempt quiet dynamic rerouting
                 if isOffRoute && !isMovingAway && Date().timeIntervalSince(lastAutoRerouteEvaluationTime) >= 30.0 {
                     evaluateDynamicReroute(from: location.coordinate, to: destLocation.coordinate, currentDistToDest: distToDest)
                 }
-            } else if currentOffRouteDistance < 200.0 && !isMovingAway {
-                // Only reset when vehicle has genuinely returned to the planned route
+            } else if currentOffRouteDistance < 150.0 {
+                // Vehicle has genuinely returned to/remained inside the approved corridor bundle
                 deviationStartTime = nil
+                if isRouteDeviated {
+                    isRouteDeviated = false
+                    NotificationCenter.default.post(name: .routeDeviationResolved, object: nil)
+                }
             }
             
             if currentOffRouteDistance > 100 || isMovingAway {
@@ -583,9 +588,9 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         calculateRoute(to: dest) { [weak self] route, eta, error in
             guard let self = self else { return }
             if let route = route, let eta = eta {
-                if let oldRoute = self.currentRoute, oldRoute !== route {
+                if isAcceptedDetour, let oldRoute = self.currentRoute, oldRoute !== route {
                     if !self.routeHistory.contains(where: { $0 === oldRoute }) {
-                        self.routeHistory.append(oldRoute)
+                        self.routeHistory = [oldRoute] // Keep at most 1 previous route
                     }
                 }
                 // Lock or Re-anchor original route baseline on accepted detour
@@ -640,7 +645,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         guard let current = currentRoute, let dest = destinationCoordinate else { return }
         
         if !routeHistory.contains(where: { $0 === current }) {
-            routeHistory.append(current)
+            routeHistory = [current]
         }
         
         let currentLoc = currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
@@ -672,6 +677,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
 extension Notification.Name {
     static let arrivedAtDestination = Notification.Name("arrivedAtDestination")
     static let routeDeviationDetected = Notification.Name("routeDeviationDetected")
+    static let routeDeviationResolved = Notification.Name("routeDeviationResolved")
     static let unscheduledStopDetected = Notification.Name("unscheduledStopDetected")
     static let inefficientRideDetected = Notification.Name("inefficientRideDetected")
     static let routeAutoAdjusted = Notification.Name("routeAutoAdjusted")

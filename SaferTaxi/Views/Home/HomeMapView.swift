@@ -811,6 +811,11 @@ struct HomeMapCanvasView: View {
         }
     }
     
+    private func historyOpacity(total: Int, index: Int) -> Double {
+        let diff = Double(max(0, total - 1 - index))
+        return max(0.12, 0.45 - diff * 0.1)
+    }
+    
     var body: some View {
         MapReader { proxy in
             Map(position: $position, selection: $selectedMapItem, scope: scope) {
@@ -837,46 +842,39 @@ struct HomeMapCanvasView: View {
                 }
                 
                 if showRouteCorridor {
-                    // Draw historical routes as progressively fainter dashed gray polylines
-                    ForEach(Array(locationManager.routeHistory.enumerated()), id: \.offset) { index, oldRoute in
-                        let total = locationManager.routeHistory.count
-                        let opacity = max(0.12, 0.45 - Double(total - 1 - index) * 0.1)
-                        MapPolyline(oldRoute)
-                            .stroke(Color.gray.opacity(opacity), style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
+                    // Draw historical route as a faint dashed gray line if a detour was taken
+                    if let previousRoute = locationManager.routeHistory.last {
+                        MapPolyline(previousRoute)
+                            .stroke(Color.gray.opacity(0.35), style: StrokeStyle(lineWidth: 3.5, dash: [6, 4]))
                     }
                     
-                    // Draw alternative approved routes in the multi-route bundle as secondary corridors
+                    // Draw alternative approved routes in the multi-route bundle as subtle dashed corridors
                     if locationManager.approvedRoutes.count > 1 {
                         ForEach(Array(locationManager.approvedRoutes.dropFirst().enumerated()), id: \.offset) { _, altRoute in
                             MapPolyline(altRoute)
                                 .stroke(
-                                    Color.cyan.opacity(0.15),
-                                    style: StrokeStyle(lineWidth: 24, lineCap: .round, lineJoin: .round)
-                                )
-                            MapPolyline(altRoute)
-                                .stroke(
-                                    Color.cyan.opacity(0.35),
-                                    style: StrokeStyle(lineWidth: 3.5, dash: [6, 4])
+                                    Color.cyan.opacity(0.40),
+                                    style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round, dash: [6, 4])
                                 )
                         }
                     }
                     
-                    // Draw clean safety corridor buffer along the active route
+                    // Draw primary safety corridor buffer along the active route
                     if let route = displayedRoute {
                         MapPolyline(route)
                             .stroke(
-                                corridorColor.opacity(0.24),
-                                style: StrokeStyle(lineWidth: 34, lineCap: .round, lineJoin: .round)
+                                corridorColor.opacity(0.22),
+                                style: StrokeStyle(lineWidth: 28, lineCap: .round, lineJoin: .round)
                             )
                     }
                 }
                 
-                // Primary planned route line ahead (Lighter translucent cyan)
+                // Primary planned route line ahead (Crisp Cyan)
                 if let route = displayedRoute {
                     MapPolyline(route)
                         .stroke(
-                            Color.cyan.opacity(0.45),
-                            style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
+                            Color.cyan.opacity(0.75),
+                            style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round)
                         )
                 }
                 
@@ -896,20 +894,26 @@ struct HomeMapCanvasView: View {
                 onMapTapped()
             }
             .gesture(
-                SpatialLongPressGesture(minimumDuration: 0.35)
+                LongPressGesture(minimumDuration: 0.35)
+                    .sequenced(before: DragGesture(minimumDistance: 0))
                     .onEnded { value in
-                        if !isActive, let coordinate = proxy.convert(value.location, from: .local) {
-                            let generator = UIImpactFeedbackGenerator(style: .medium)
-                            generator.prepare()
-                            generator.impactOccurred()
-                            
-                            searchService.reverseGeocode(coordinate: coordinate) { mapItem in
-                                if let mapItem = mapItem {
-                                    withAnimation(.easeInOut(duration: 0.25)) {
-                                        self.onSelectDestination(mapItem)
+                        switch value {
+                        case .second(true, let drag):
+                            if let location = drag?.location, !isActive, let coordinate = proxy.convert(location, from: .local) {
+                                let generator = UIImpactFeedbackGenerator(style: .medium)
+                                generator.prepare()
+                                generator.impactOccurred()
+                                
+                                searchService.reverseGeocode(coordinate: coordinate) { mapItem in
+                                    if let mapItem = mapItem {
+                                        withAnimation(.easeInOut(duration: 0.25)) {
+                                            self.onSelectDestination(mapItem)
+                                        }
                                     }
                                 }
                             }
+                        default:
+                            break
                         }
                     }
             )

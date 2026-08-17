@@ -171,6 +171,31 @@ class AppViewModel {
             name: .routeAutoAdjusted,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleRouteDeviationResolved),
+            name: .routeDeviationResolved,
+            object: nil
+        )
+    }
+    
+    @objc private func handleRouteDeviationResolved() {
+        guard currentState == .active else { return }
+        deviationTimer?.invalidate()
+        deviationTimer = nil
+        showRouteDeviationAlert = false
+        deviationPromptSecondsRemaining = 0
+        
+        if let endTime = self.tripEndTime {
+            let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
+            LiveActivityManager.shared.updateActivity(
+                status: .active,
+                tripEndDate: endTime,
+                etaDate: targetETA,
+                progressFraction: progress,
+                offRouteMeters: locationManager.currentOffRouteDistance
+            )
+        }
     }
     
     @objc private func handleArrivalAtDestination() {
@@ -558,8 +583,11 @@ class AppViewModel {
             destinationName = "Selected Destination"
         }
         
-        // Reset location manager state and route history for the new trip
+        // Reset location manager state and route history for the new trip while preserving the multi-route corridor bundle
         let snapshotRoute = locationManager.currentRoute
+        let snapshotApprovedRoutes = locationManager.approvedRoutes
+        let snapshotApprovedPolylines = locationManager.approvedPolylines
+        
         locationManager.resetTripState()
         if let route = snapshotRoute {
             locationManager.originalRoute = route
@@ -567,6 +595,13 @@ class AppViewModel {
             locationManager.initialRouteDistance = route.distance
             locationManager.initialExpectedTravelTime = route.expectedTravelTime
             locationManager.currentRoute = route
+        }
+        if !snapshotApprovedRoutes.isEmpty {
+            locationManager.approvedRoutes = snapshotApprovedRoutes
+            locationManager.approvedPolylines = snapshotApprovedPolylines
+        } else if let route = snapshotRoute {
+            locationManager.approvedRoutes = [route]
+            locationManager.approvedPolylines = [route.polyline]
         }
         locationManager.routeHistory = []
         locationManager.currentOffRouteDistance = 0

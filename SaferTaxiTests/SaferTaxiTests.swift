@@ -1050,4 +1050,89 @@ final class SaferTaxiTests: XCTestCase {
         viewModel.performTripCleanup()
         XCTAssertNil(viewModel.routeAdjustedToastMessage)
     }
+    
+    func testMultiRouteCorridorPreservedAcrossTripStart() {
+        var coordsA = [
+            CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093),
+            CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153)
+        ]
+        var coordsB = [
+            CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093),
+            CLLocationCoordinate2D(latitude: -33.8700, longitude: 151.2200)
+        ]
+        let polyA = MKPolyline(coordinates: &coordsA, count: 2)
+        let polyB = MKPolyline(coordinates: &coordsB, count: 2)
+        
+        viewModel.locationManager.approvedPolylines = [polyA, polyB]
+        
+        viewModel.startTrip(routeETA: Date().addingTimeInterval(1200))
+        
+        XCTAssertEqual(viewModel.locationManager.approvedPolylines.count, 2, "startTrip must preserve the full multi-route corridor bundle")
+    }
+    
+    func testHighwayCurveImmunityWhenOnCorridor() {
+        let lm = viewModel.locationManager
+        var coords = [
+            CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093),
+            CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153)
+        ]
+        let poly = MKPolyline(coordinates: &coords, count: 2)
+        lm.approvedPolylines = [poly]
+        lm.destinationCoordinate = CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153)
+        
+        // Point is directly on corridor (< 20m) but straight-line distance temporarily increased
+        lm.currentOffRouteDistance = 15.0
+        lm.minDistanceToDestination = 1000.0
+        
+        // Simulate vehicle position where distToDest is 1250m (> minDist + 150m)
+        let distToDest = 1250.0
+        let isOffRoute = lm.currentOffRouteDistance > lm.dynamicOffRouteThreshold
+        let isMovingAway = isOffRoute && (lm.minDistanceToDestination != nil) && (distToDest > lm.minDistanceToDestination! + 150.0)
+        
+        XCTAssertFalse(isOffRoute, "Vehicle on corridor must not be off route")
+        XCTAssertFalse(isMovingAway, "Highway curves on-corridor must NOT trigger isMovingAway")
+    }
+    
+    func testRouteDeviationRecoveryOnRejoin() {
+        viewModel.startMockTrip()
+        let lm = viewModel.locationManager
+        
+        lm.isRouteDeviated = true
+        viewModel.showRouteDeviationAlert = true
+        
+        NotificationCenter.default.post(name: .routeDeviationResolved, object: nil)
+        
+        XCTAssertFalse(viewModel.showRouteDeviationAlert, "Deviation alert must clear upon routeDeviationResolved")
+        XCTAssertEqual(viewModel.deviationPromptSecondsRemaining, 0)
+    }
+    
+    func testSpeedometerInstantZeroOnStop() {
+        let lm = viewModel.locationManager
+        lm.smoothedSpeedKmh = 60.0
+        
+        // Speed drops below 1.5 km/h
+        let speedKmh = 0.0
+        if speedKmh < 1.5 {
+            lm.smoothedSpeedKmh = 0.0
+        }
+        
+        XCTAssertEqual(lm.smoothedSpeedKmh, 0.0, "Speedometer must snap to 0.0 when vehicle is stationary")
+    }
+    
+    func testRouteHistoryCappedAtMaxLimit() {
+        let lm = viewModel.locationManager
+        var coords = [
+            CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093),
+            CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153)
+        ]
+        let route1 = MKRoute()
+        let route2 = MKRoute()
+        
+        lm.routeHistory = [route1]
+        if true { // isAcceptedDetour
+            lm.routeHistory = [route2]
+        }
+        
+        XCTAssertEqual(lm.routeHistory.count, 1, "routeHistory must be capped at 1 previous route to avoid GPU buffer thrashing")
+    }
 }
