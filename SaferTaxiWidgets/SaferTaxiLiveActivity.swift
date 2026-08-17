@@ -290,30 +290,55 @@ private func statusDescription(_ state: SaferTaxiActivityAttributes.ContentState
             }
         }
     case .deviation:
-        Text("Off Route · SOS in \(state.deviationRemainingSeconds)s")
-            .font(.caption2)
-            .fontWeight(.bold)
-            .foregroundStyle(.red)
+        HStack(spacing: 4) {
+            Circle()
+                .fill(Color.red)
+                .frame(width: 6, height: 6)
+            Text("Off Route · SOS in \(state.deviationRemainingSeconds)s")
+                .font(.caption2)
+                .fontWeight(.bold)
+                .foregroundStyle(.red)
+        }
     case .unscheduledStop:
-        Text("Stationary >3m · Tap to check in")
-            .font(.caption2)
-            .fontWeight(.semibold)
-            .foregroundStyle(.orange)
+        HStack(spacing: 4) {
+            Circle()
+                .fill(Color.orange)
+                .frame(width: 6, height: 6)
+            Text("Stationary >3m · Tap to check in")
+                .font(.caption2)
+                .fontWeight(.semibold)
+                .foregroundStyle(.orange)
+        }
     case .inefficientRoute:
-        Text("Detour Flagged · +30% Time")
-            .font(.caption2)
-            .fontWeight(.semibold)
-            .foregroundStyle(.yellow)
+        HStack(spacing: 4) {
+            Circle()
+                .fill(Color.yellow)
+                .frame(width: 6, height: 6)
+            Text("Detour Flagged · +30% Time")
+                .font(.caption2)
+                .fontWeight(.semibold)
+                .foregroundStyle(.yellow)
+        }
     case .arrived:
-        Text("Safely Arrived · Trip Complete")
-            .font(.caption2)
-            .fontWeight(.bold)
-            .foregroundStyle(.green)
+        HStack(spacing: 4) {
+            Circle()
+                .fill(Color.green)
+                .frame(width: 6, height: 6)
+            Text("Safely Arrived · Trip Complete")
+                .font(.caption2)
+                .fontWeight(.bold)
+                .foregroundStyle(.green)
+        }
     case .escalation, .sos:
-        Text("EMERGENCY SOS ACTIVE")
-            .font(.caption2)
-            .fontWeight(.heavy)
-            .foregroundStyle(.red)
+        HStack(spacing: 4) {
+            Circle()
+                .fill(Color.red)
+                .frame(width: 6, height: 6)
+            Text("EMERGENCY SOS ACTIVE")
+                .font(.caption2)
+                .fontWeight(.heavy)
+                .foregroundStyle(.red)
+        }
     }
 }
 
