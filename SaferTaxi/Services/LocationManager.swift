@@ -179,19 +179,8 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         }
     }
     
-    private func updateMovingAwayCorridorScaling() {
-        let speed = (currentLocation?.speed ?? 0) * 3.6
-        if speed > 70 {
-            dynamicOffRouteThreshold = 1200.0
-        } else if speed > 40 {
-            dynamicOffRouteThreshold = 800.0
-        } else {
-            dynamicOffRouteThreshold = 500.0
-        }
-        movingAwayThreshold = dynamicOffRouteThreshold * 1.5
-    }
-    
-    private func checkStationaryStatus(current: CLLocation, startTime: Date) {
+    private func checkStationaryTimeout() {
+        guard let startTime = stationaryStartTime, !isUnscheduledStopDetected else { return }
         if (Date().timeIntervalSince(startTime) * simulationSpeedMultiplier) >= 180 {
             isUnscheduledStopDetected = true
             NotificationCenter.default.post(name: .unscheduledStopDetected, object: nil)
