@@ -105,12 +105,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     
     // Energy Optimization Tracking
     private var lastEfficiencyEvaluationTime: Date = .distantPast
-    private var stationaryCheckTimer: Timer?
     
     override init() {
         super.init()
         locationManager.delegate = self
-        locationManager.headingFilter = kCLHeadingFilterNone
+        locationManager.headingFilter = 3.0
         locationManager.headingOrientation = .portrait
         configureForIdle()
         locationManager.allowsBackgroundLocationUpdates = true
@@ -124,7 +123,29 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             name: UIApplication.willEnterForegroundNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(resumeHeadingUpdates),
+            name: UIApplication.willEnterForegroundNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(pauseHeadingUpdates),
+            name: UIApplication.didEnterBackgroundNotification,
+            object: nil
+        )
         
+        if CLLocationManager.headingAvailable() {
+            locationManager.startUpdatingHeading()
+        }
+    }
+    
+    @objc private func pauseHeadingUpdates() {
+        locationManager.stopUpdatingHeading()
+    }
+    
+    @objc private func resumeHeadingUpdates() {
         if CLLocationManager.headingAvailable() {
             locationManager.startUpdatingHeading()
         }
@@ -134,38 +155,24 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     
     func configureForActiveTrip() {
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
-        locationManager.distanceFilter = 8.0
+        locationManager.distanceFilter = 12.0
         locationManager.activityType = .automotiveNavigation
-        locationManager.headingFilter = kCLHeadingFilterNone
+        locationManager.headingFilter = 3.0
         locationManager.headingOrientation = .portrait
-        if CLLocationManager.headingAvailable() {
+        if CLLocationManager.headingAvailable() && UIApplication.shared.applicationState != .background {
             locationManager.startUpdatingHeading()
         }
-        startStationaryMonitoringTimer()
     }
     
     func configureForIdle() {
         locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         locationManager.distanceFilter = 50.0
         locationManager.activityType = .other
-        locationManager.headingFilter = kCLHeadingFilterNone
+        locationManager.headingFilter = 3.0
         locationManager.headingOrientation = .portrait
-        if CLLocationManager.headingAvailable() {
+        if CLLocationManager.headingAvailable() && UIApplication.shared.applicationState != .background {
             locationManager.startUpdatingHeading()
         }
-        stopStationaryMonitoringTimer()
-    }
-    
-    private func startStationaryMonitoringTimer() {
-        stopStationaryMonitoringTimer()
-        stationaryCheckTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            self?.checkStationaryTimeout()
-        }
-    }
-    
-    private func stopStationaryMonitoringTimer() {
-        stationaryCheckTimer?.invalidate()
-        stationaryCheckTimer = nil
     }
     
     private func checkStationaryTimeout() {
@@ -329,8 +336,8 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 initialRouteDistMeters: initialRouteDistance
             )
             
-            // Evaluate Core ML & Heuristic Efficiency (throttled to every 10 seconds or on GPX simulation)
-            let shouldEvaluateEfficiency = isGPXSimulationActive || Date().timeIntervalSince(lastEfficiencyEvaluationTime) >= 10.0
+            // Evaluate Core ML & Heuristic Efficiency (throttled to every 30 seconds or on GPX simulation)
+            let shouldEvaluateEfficiency = isGPXSimulationActive || Date().timeIntervalSince(lastEfficiencyEvaluationTime) >= 30.0
             if initialRouteDistance > 100, let startTime = tripStartTime, shouldEvaluateEfficiency {
                 lastEfficiencyEvaluationTime = Date()
                 let elapsedTime = Date().timeIntervalSince(startTime) * simulationSpeedMultiplier
@@ -424,9 +431,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 minDistanceToDestination = distToDest
             }
             
-            // Highway Curve Immunity: Only check 'moving away' if vehicle is ALREADY outside the approved corridor bundle
+            // Highway Curve Immunity & Speed-Scaled Moving Away Threshold:
+            // Only check 'moving away' if vehicle is ALREADY outside the approved corridor bundle
             let isOffRoute = currentOffRouteDistance > dynamicOffRouteThreshold
-            let isMovingAway = isOffRoute && (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + 150.0)
+            let movingAwayThreshold = dynamicOffRouteThreshold * 1.5
+            let isMovingAway = isOffRoute && (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + movingAwayThreshold)
             let isDeviating = isOffRoute
             
             var willFireDeviationAlert = false

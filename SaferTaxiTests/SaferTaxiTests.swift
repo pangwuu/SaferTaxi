@@ -1084,10 +1084,11 @@ final class SaferTaxiTests: XCTestCase {
         lm.currentOffRouteDistance = 15.0
         lm.minDistanceToDestination = 1000.0
         
-        // Simulate vehicle position where distToDest is 1250m (> minDist + 150m)
+        // Simulate vehicle position where distToDest is 1250m (> minDist + threshold)
         let distToDest = 1250.0
         let isOffRoute = lm.currentOffRouteDistance > lm.dynamicOffRouteThreshold
-        let isMovingAway = isOffRoute && (lm.minDistanceToDestination != nil) && (distToDest > lm.minDistanceToDestination! + 150.0)
+        let movingAwayThreshold = lm.dynamicOffRouteThreshold * 1.5
+        let isMovingAway = isOffRoute && (lm.minDistanceToDestination != nil) && (distToDest > lm.minDistanceToDestination! + movingAwayThreshold)
         
         XCTAssertFalse(isOffRoute, "Vehicle on corridor must not be off route")
         XCTAssertFalse(isMovingAway, "Highway curves on-corridor must NOT trigger isMovingAway")
