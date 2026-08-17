@@ -10,51 +10,58 @@ struct SaferTaxiLiveActivity: Widget {
         } dynamicIsland: { context in
             // MARK: - Dynamic Island Presentation
             DynamicIsland {
-                // Expanded Leading
+                // Expanded Leading: Icon + Destination + Status Subtitle
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(spacing: 8) {
+                    HStack(alignment: .center, spacing: 8) {
                         Image(systemName: statusIconName(context.state.status))
                             .foregroundStyle(statusColor(context.state.status))
-                            .font(.title3)
+                            .font(.system(size: 18, weight: .bold))
+                            .frame(width: 22, height: 22)
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text(context.attributes.destinationName)
-                                .font(.headline)
-                                .fontWeight(.bold)
+                                .font(.system(size: 14, weight: .bold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
+                                .truncationMode(.tail)
                             
                             statusDescription(context.state)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                         }
                     }
-                    .padding(.leading, 6)
+                    .padding(.leading, 4)
                 }
                 
-                // Expanded Trailing
+                // Expanded Trailing: Countdown Timer directly above REMAINING label
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 2) {
+                    VStack(alignment: .trailing, spacing: 1) {
                         Text(context.state.tripEndDate, style: .timer)
                             .monospacedDigit()
-                            .font(.system(size: 18, weight: .bold))
+                            .font(.system(size: 18, weight: .heavy, design: .rounded))
                             .foregroundStyle(statusColor(context.state.status))
+                            .frame(width: 70, alignment: .trailing)
                         
                         Text("REMAINING")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.system(size: 8, weight: .bold))
                             .foregroundStyle(.secondary)
+                            .frame(width: 70, alignment: .trailing)
                     }
-                    .padding(.trailing, 6)
+                    .frame(width: 70)
+                    .padding(.trailing, 4)
                 }
                 
-                // Expanded Bottom
+                // Expanded Bottom: Progress Bar + Action Buttons
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
-                        // Progress Bar (auto-animating based on trip dates)
-                        let startDate = context.attributes.tripStartDate
-                        let endDate = max(startDate.addingTimeInterval(60), context.state.tripEndDate)
-                        ProgressView(timerInterval: startDate...endDate, countsDown: false)
-                            .tint(statusColor(context.state.status))
+                        // Clean Progress Bar (no timestamp sub-labels)
+                        ProgressView(value: min(1.0, max(0.0, context.state.progressFraction)))
+                            .progressViewStyle(LinearProgressViewStyle(tint: statusColor(context.state.status)))
+                            .frame(height: 4)
+                            .background(Color.white.opacity(0.12))
+                            .clipShape(Capsule())
                         
-                        // Action Buttons: Option B (Deep links for +5m and SOS)
+                        // Action Buttons (Deep links for +5m and SOS)
                         HStack(spacing: 12) {
                             Link(destination: URL(string: "safertaxi://extend?minutes=5")!) {
                                 HStack(spacing: 4) {
@@ -101,7 +108,7 @@ struct SaferTaxiLiveActivity: Widget {
                             }
                         }
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 2)
                 }
             } compactLeading: {
                 // MARK: - Compact Leading
@@ -134,44 +141,51 @@ struct LockScreenLiveActivityView: View {
     var body: some View {
         VStack(spacing: 12) {
             // Header: Destination (Leading) & Countdown (Trailing)
-            HStack(alignment: .center) {
-                HStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                HStack(alignment: .center, spacing: 10) {
                     Image(systemName: statusIconName(context.state.status))
                         .foregroundStyle(statusColor(context.state.status))
-                        .font(.title2)
+                        .font(.system(size: 22, weight: .bold))
+                        .frame(width: 26, height: 26)
                     
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(context.attributes.destinationName)
-                            .font(.headline)
-                            .fontWeight(.bold)
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                         
                         statusDescription(context.state)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
                 
-                Spacer()
+                Spacer(minLength: 8)
                 
-                VStack(alignment: .trailing, spacing: 2) {
+                VStack(alignment: .trailing, spacing: 1) {
                     Text(context.state.tripEndDate, style: .timer)
                         .monospacedDigit()
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.system(size: 20, weight: .heavy, design: .rounded))
                         .foregroundStyle(statusColor(context.state.status))
+                        .frame(width: 76, alignment: .trailing)
                     
                     Text("REMAINING")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 8.5, weight: .bold))
                         .foregroundStyle(.secondary)
+                        .frame(width: 76, alignment: .trailing)
                 }
+                .frame(width: 76)
             }
             
-            // Progress Bar (auto-animating)
-            let startDate = context.attributes.tripStartDate
-            let endDate = max(startDate.addingTimeInterval(60), context.state.tripEndDate)
-            ProgressView(timerInterval: startDate...endDate, countsDown: false)
-                .tint(statusColor(context.state.status))
+            // Clean Progress Bar (no timestamp sub-labels)
+            ProgressView(value: min(1.0, max(0.0, context.state.progressFraction)))
+                .progressViewStyle(LinearProgressViewStyle(tint: statusColor(context.state.status)))
+                .frame(height: 4)
+                .background(Color.white.opacity(0.12))
+                .clipShape(Capsule())
             
-            // Deep Link Action Row (Option B)
+            // Deep Link Action Row
             HStack(spacing: 12) {
                 Link(destination: URL(string: "safertaxi://extend?minutes=5")!) {
                     HStack(spacing: 4) {
@@ -260,17 +274,19 @@ private func statusDescription(_ state: SaferTaxiActivityAttributes.ContentState
     switch state.status {
     case .onRoute:
         HStack(spacing: 4) {
-            Image(systemName: "circle.fill")
-                .font(.system(size: 6))
-                .foregroundStyle(.green)
-            Text("On Route")
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .foregroundStyle(.green)
+            Circle()
+                .fill(Color.green)
+                .frame(width: 6, height: 6)
             if let eta = state.etaDate {
-                Text("· ETA \(formattedTime(eta))")
+                Text("On Route · ETA \(formattedTime(eta))")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.green)
+            } else {
+                Text("On Route")
+                    .font(.caption2)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.green)
             }
         }
     case .deviation:
@@ -278,7 +294,7 @@ private func statusDescription(_ state: SaferTaxiActivityAttributes.ContentState
             Image(systemName: "exclamationmark.circle.fill")
                 .font(.system(size: 8))
                 .foregroundStyle(.red)
-            Text("Off Route (+\(Int(state.offRouteMeters))m) · SOS in \(state.deviationRemainingSeconds)s")
+            Text("Off Route · SOS in \(state.deviationRemainingSeconds)s")
                 .font(.caption2)
                 .fontWeight(.bold)
                 .foregroundStyle(.red)
@@ -288,7 +304,7 @@ private func statusDescription(_ state: SaferTaxiActivityAttributes.ContentState
             Image(systemName: "pause.circle.fill")
                 .font(.system(size: 8))
                 .foregroundStyle(.orange)
-            Text("Unscheduled Stop Detected")
+            Text("Stopped >3m · Check In")
                 .font(.caption2)
                 .fontWeight(.semibold)
                 .foregroundStyle(.orange)
@@ -298,7 +314,7 @@ private func statusDescription(_ state: SaferTaxiActivityAttributes.ContentState
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 8))
                 .foregroundStyle(.yellow)
-            Text("Detour Route Flagged")
+            Text("Detour Flagged · +30% Time")
                 .font(.caption2)
                 .fontWeight(.semibold)
                 .foregroundStyle(.yellow)
@@ -320,7 +336,7 @@ private func statusDescription(_ state: SaferTaxiActivityAttributes.ContentState
                 .foregroundStyle(.red)
             Text("EMERGENCY SOS ACTIVE")
                 .font(.caption2)
-                .fontWeight(.black)
+                .fontWeight(.heavy)
                 .foregroundStyle(.red)
         }
     }
