@@ -1168,12 +1168,6 @@ struct ActiveTripBottomDrawerView: View {
     
     var body: some View {
         VStack(spacing: 12) {
-            // Grabber handle
-            Capsule()
-                .fill(Color.gray.opacity(0.4))
-                .frame(width: 36, height: 5)
-                .padding(.top, 4)
-            
             // Header Row: Destination + ETA + Red SOS
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -1189,18 +1183,10 @@ struct ActiveTripBottomDrawerView: View {
                     }
                     
                     if let currentETA = viewModel.locationManager.currentETA {
-                        let isDelayed = viewModel.locationManager.initialETA != nil && currentETA > viewModel.locationManager.initialETA!
-                        HStack(spacing: 4) {
-                            Text("ETA \(formattedTime(currentETA))")
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(isDelayed ? .orange : .green)
-                            if isDelayed {
-                                Text("(Traffic Delay)")
-                                    .font(.caption2)
-                                    .foregroundStyle(.orange)
-                            }
-                        }
+                        Text("ETA \(formattedTime(currentETA))")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Color.secondaryText)
                     }
                 }
                 
