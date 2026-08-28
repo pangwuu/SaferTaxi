@@ -202,10 +202,19 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     }
     
     func requestPermissions() {
-        if authorizationStatus == .notDetermined {
+        switch authorizationStatus {
+        case .notDetermined:
+            // Request WhenInUse first — iOS will present the upgrade prompt
+            // to "Always Allow" immediately after if we follow up in the delegate
             locationManager.requestWhenInUseAuthorization()
-        } else if authorizationStatus == .denied || authorizationStatus == .restricted {
+        case .authorizedWhenInUse:
+            // User previously granted WhenInUse — ask to upgrade to Always
+            // so iOS can relaunch a terminated app during an active trip
+            locationManager.requestAlwaysAuthorization()
+        case .denied, .restricted:
             openAppSettings()
+        default:
+            break
         }
         
         if CLLocationManager.headingAvailable() {
@@ -271,6 +280,17 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     
     // CLLocationManagerDelegate
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        DispatchQueue.main.async {
+            self.authorizationStatus = manager.authorizationStatus
+        }
+        
+        // After WhenInUse is granted, immediately request upgrade to Always.
+        // iOS presents this as a second system prompt ("Change to Always Allow?").
+        // If the user declines, we gracefully continue with WhenInUse.
+        if manager.authorizationStatus == .authorizedWhenInUse {
+            manager.requestAlwaysAuthorization()
+        }
+        
         refreshAuthorizationStatus()
     }
     
@@ -289,21 +309,29 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     }
     
     private func processLocationUpdate(_ location: CLLocation) {
+        guard location.horizontalAccuracy >= 0 && location.horizontalAccuracy <= 65.0 else { return }
         self.currentLocation = location
+        let speedKmh = location.speed > 0 ? location.speed * 3.6 : 0.0
         
         if let dest = destinationCoordinate {
             let destLocation = CLLocation(latitude: dest.latitude, longitude: dest.longitude)
+            let distToDest = location.distance(from: destLocation)
+            
             if !hasNotifiedArrival {
-                if location.distance(from: destLocation) <= 200 {
+                if distToDest <= 50 || (distToDest <= 150 && speedKmh < 10.0) {
                     hasNotifiedArrival = true
                     NotificationCenter.default.post(name: .arrivedAtDestination, object: nil)
                 }
+            } else if distToDest > 350 && speedKmh > 15.0 {
+                // Vehicle moved away from destination after arrival was flagged
+                hasNotifiedArrival = false
             }
             
-            // Accumulate actual driving distance & polyline (filter small jitter < 8m from polyline to save GPU vertices)
+            // Accumulate actual driving distance (gate against stationary jitter at traffic lights)
             if let lastDist = lastLocationForDistance {
                 let delta = location.distance(from: lastDist)
-                if delta > 1 && delta < 600 {
+                let isMoving = location.speed >= 0.8 || delta >= 15.0
+                if delta >= 3.0 && delta < 600 && isMoving {
                     cumulativeDistanceTraveled += delta
                     lastLocationForDistance = location
                 }
@@ -331,7 +359,6 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             }
             
             // Log GPS Location Telemetry
-            let speedKmh = location.speed > 0 ? location.speed * 3.6 : 0.0
             TripLogger.gpsUpdate(
                 coordinate: location.coordinate,
                 speedKmh: speedKmh,
@@ -413,13 +440,28 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             }
             if !polylines.isEmpty {
                 currentOffRouteDistance = RouteDeviationDetector.minDistance(from: location.coordinate, to: polylines)
+                
+                // If traveling along one of the alternate approved routes, snap currentRoute to that closest route
+                if approvedRoutes.count > 1 {
+                    var closestRoute: MKRoute? = nil
+                    var closestDist: Double = .greatestFiniteMagnitude
+                    for r in approvedRoutes {
+                        let d = RouteDeviationDetector.distance(from: location.coordinate, to: r.polyline)
+                        if d < closestDist {
+                            closestDist = d
+                            closestRoute = r
+                        }
+                    }
+                    if let closest = closestRoute, closestDist <= dynamicOffRouteThreshold {
+                        self.currentRoute = closest
+                    }
+                }
             } else {
                 currentOffRouteDistance = 0
             }
             
-            // Unscheduled stop tracking (speed < 5 km/h for 3 mins continuous when >200m from destination)
-            let distToDest = location.distance(from: destLocation)
-            if speedKmh < 5.0 && distToDest > 200 {
+            // Unscheduled stop tracking (speed < 5 km/h for 3 mins continuous when >40m from destination)
+            if speedKmh < 5.0 && distToDest > 40 {
                 if stationaryStartTime == nil {
                     stationaryStartTime = Date()
                 }
@@ -435,11 +477,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             }
             
             // Highway Curve Immunity & Speed-Scaled Moving Away Threshold:
-            // Only check 'moving away' if vehicle is ALREADY outside the approved corridor bundle
+            // Only check 'moving away' if vehicle is ALREADY outside the approved corridor bundle (or no polylines loaded)
             let isOffRoute = currentOffRouteDistance > dynamicOffRouteThreshold
             let movingAwayThreshold = dynamicOffRouteThreshold * 1.5
-            let isMovingAway = isOffRoute && (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + movingAwayThreshold)
-            let isDeviating = isOffRoute
+            let isMovingAway = (isOffRoute || polylines.isEmpty) && (minDistanceToDestination != nil) && (distToDest > minDistanceToDestination! + movingAwayThreshold)
+            let isDeviating = isOffRoute || isMovingAway
             
             var willFireDeviationAlert = false
             var deviationSeconds = 0
@@ -480,6 +522,10 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             
             recalculateRouteAndETA()
         }
+        
+        // Notify observers (e.g. AppViewModel) on every location update
+        // so wall-clock state sync runs even when the app is backgrounded
+        NotificationCenter.default.post(name: .locationDidUpdate, object: nil)
     }
     
     private func evaluateDynamicReroute(from currentCoord: CLLocationCoordinate2D, to destCoord: CLLocationCoordinate2D, currentDistToDest: CLLocationDistance) {
@@ -514,8 +560,6 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     let topRoutes = Array(routes.prefix(3))
                     self.approvedRoutes = topRoutes
                     self.approvedPolylines = topRoutes.map { $0.polyline }
-                    self.originalRoute = bestNewRoute
-                    self.originalPolyline = bestNewRoute.polyline
                     self.currentRoute = bestNewRoute
                     self.currentETA = newETA
                     self.currentOffRouteDistance = 0
@@ -703,5 +747,6 @@ extension Notification.Name {
     static let unscheduledStopDetected = Notification.Name("unscheduledStopDetected")
     static let inefficientRideDetected = Notification.Name("inefficientRideDetected")
     static let routeAutoAdjusted = Notification.Name("routeAutoAdjusted")
+    static let locationDidUpdate = Notification.Name("locationDidUpdate")
 }
 

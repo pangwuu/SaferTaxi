@@ -7,19 +7,7 @@ struct FavoritesView: View {
     var onSelect: (FavoriteDestination) -> Void
     
     @State private var showAddSheet = false
-    @State private var newName = ""
-    @State private var selectedIcon = "star.fill"
-    @State private var searchService = LocationSearchService()
-    @State private var selectedMapItem: MKMapItem?
-    @State private var selectedCompletion: MKLocalSearchCompletion?
-    
-    let iconOptions = [
-        ("Home", "house.fill"),
-        ("Work", "briefcase.fill"),
-        ("Gym", "dumbbell.fill"),
-        ("Partner", "heart.fill"),
-        ("Favorite", "star.fill")
-    ]
+    @State private var favoriteToEdit: FavoriteDestination? = nil
     
     var body: some View {
         NavigationStack {
@@ -59,9 +47,17 @@ struct FavoritesView: View {
                                             .font(.body)
                                             .fontWeight(.semibold)
                                             .foregroundStyle(.primary)
-                                        Text(String(format: "%.4f, %.4f", fav.latitude, fav.longitude))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                        
+                                        if let addr = fav.address, !addr.isEmpty {
+                                            Text(addr)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                        } else {
+                                            Text(String(format: "%.4f, %.4f", fav.latitude, fav.longitude))
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
                                     }
                                     
                                     Spacer()
@@ -73,6 +69,27 @@ struct FavoritesView: View {
                                 .padding(.vertical, 4)
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    viewModel.removeFavoriteDestination(id: fav.id)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                Button {
+                                    favoriteToEdit = fav
+                                } label: {
+                                    Label("Edit", systemImage: "pencil")
+                                }
+                                .tint(.blue)
+                            }
+                            .contextMenu {
+                                Button {
+                                    favoriteToEdit = fav
+                                } label: {
+                                    Label("Edit Details", systemImage: "pencil")
+                                }
+                                
                                 Button(role: .destructive) {
                                     viewModel.removeFavoriteDestination(id: fav.id)
                                 } label: {
@@ -105,18 +122,62 @@ struct FavoritesView: View {
                 }
             }
             .sheet(isPresented: $showAddSheet) {
-                addFavoriteSheet
+                FavoriteEditorSheet(mode: .add, viewModel: viewModel)
+            }
+            .sheet(item: $favoriteToEdit) { fav in
+                FavoriteEditorSheet(mode: .edit(fav), viewModel: viewModel)
+            }
+        }
+    }
+}
+
+// MARK: - Reusable Favorite Editor Sheet (Add & Edit)
+
+struct FavoriteEditorSheet: View {
+    enum Mode {
+        case add
+        case edit(FavoriteDestination)
+        
+        var title: String {
+            switch self {
+            case .add: return "Add Favorite"
+            case .edit: return "Edit Favorite"
             }
         }
     }
     
-    // MARK: - Add Favorite Sub-Sheet
+    let mode: Mode
+    var viewModel: AppViewModel
+    @Environment(\.dismiss) private var dismiss
     
-    private var addFavoriteSheet: some View {
+    @State private var name: String = ""
+    @State private var selectedIcon: String = "star.fill"
+    @State private var searchService = LocationSearchService()
+    @State private var selectedMapItem: MKMapItem?
+    @State private var selectedCompletion: MKLocalSearchCompletion?
+    @State private var existingAddress: String?
+    @State private var existingCoordinate: CLLocationCoordinate2D?
+    
+    let iconOptions = [
+        ("Home", "house.fill"),
+        ("Work", "briefcase.fill"),
+        ("Gym", "dumbbell.fill"),
+        ("Partner", "heart.fill"),
+        ("Favorite", "star.fill"),
+        ("Coffee", "cup.and.saucer.fill"),
+        ("Shopping", "cart.fill"),
+        ("Medical", "cross.case.fill"),
+        ("School", "graduationcap.fill"),
+        ("Airport", "airplane"),
+        ("Hotel", "bed.double.fill"),
+        ("Nightlife", "wineglass.fill")
+    ]
+    
+    var body: some View {
         NavigationStack {
             Form {
                 Section(header: Text("Favorite Details")) {
-                    TextField("Name (e.g. Home, Work)", text: $newName)
+                    TextField("Name (e.g. Home, Work, Gym)", text: $name)
                     
                     Picker("Icon", selection: $selectedIcon) {
                         ForEach(iconOptions, id: \.1) { label, icon in
@@ -125,8 +186,25 @@ struct FavoritesView: View {
                     }
                 }
                 
-                Section(header: Text("Search Location")) {
-                    TextField("Search address or place...", text: $searchService.searchQuery)
+                Section(header: Text(isEditingExistingLocation ? "Current & New Location" : "Search Location")) {
+                    // Show current location in edit mode
+                    if let coord = existingCoordinate, selectedMapItem == nil {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(existingAddress ?? "Saved Location")
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.primary)
+                                Text(String(format: "%.4f, %.4f", coord.latitude, coord.longitude))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.blue)
+                        }
+                    }
+                    
+                    TextField(isEditingExistingLocation ? "Search to change location..." : "Search address or place...", text: $searchService.searchQuery)
                     
                     if searchService.isSearching {
                         HStack {
@@ -143,8 +221,8 @@ struct FavoritesView: View {
                                 Task {
                                     if let item = await searchService.resolveCompletion(completion) {
                                         selectedMapItem = item
-                                        if newName.isEmpty {
-                                            newName = completion.title
+                                        if name.isEmpty {
+                                            name = completion.title
                                         }
                                         searchService.completions = []
                                     }
@@ -169,57 +247,123 @@ struct FavoritesView: View {
                         }
                     } else if let selectedMapItem {
                         HStack {
-                            VStack(alignment: .leading) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 Text(selectedMapItem.name ?? "Selected Location")
                                     .fontWeight(.semibold)
                                     .foregroundStyle(.primary)
-                                Text(selectedMapItem.placemark.title ?? "")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                if let subtitle = selectedMapItem.placemark.title {
+                                    Text(subtitle)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                             Spacer()
-                            Image(systemName: "checkmark")
+                            Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(.blue)
                         }
                     }
                 }
             }
             .onAppear {
-                let center = viewModel.locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
-                searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
+                setupInitialState()
             }
-            .navigationTitle("Add Favorite")
+            .navigationTitle(mode.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        showAddSheet = false
-                        selectedCompletion = nil
-                        selectedMapItem = nil
-                        searchService.cancelSearch()
+                        dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if let item = selectedMapItem {
-                            let fav = FavoriteDestination(
-                                name: newName.isEmpty ? (item.name ?? "Favorite") : newName,
-                                latitude: item.placemark.coordinate.latitude,
-                                longitude: item.placemark.coordinate.longitude,
-                                iconName: selectedIcon
-                            )
-                            viewModel.addFavoriteDestination(fav)
-                            showAddSheet = false
-                            newName = ""
-                            selectedCompletion = nil
-                            selectedMapItem = nil
-                            searchService.cancelSearch()
-                        }
+                        saveFavorite()
                     }
-                    .disabled(selectedMapItem == nil)
+                    .disabled(!canSave)
                     .fontWeight(.bold)
                 }
             }
         }
     }
+    
+    private var isEditingExistingLocation: Bool {
+        if case .edit = mode { return true }
+        return false
+    }
+    
+    private var canSave: Bool {
+        let hasValidName = !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        switch mode {
+        case .add:
+            return hasValidName && selectedMapItem != nil
+        case .edit:
+            return hasValidName && (selectedMapItem != nil || existingCoordinate != nil)
+        }
+    }
+    
+    private func setupInitialState() {
+        let center = viewModel.locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
+        searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
+        
+        switch mode {
+        case .add:
+            name = ""
+            selectedIcon = "star.fill"
+            existingCoordinate = nil
+            existingAddress = nil
+        case .edit(let fav):
+            name = fav.name
+            selectedIcon = fav.iconName
+            existingCoordinate = fav.coordinate
+            existingAddress = fav.address
+        }
+    }
+    
+    private func saveFavorite() {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        switch mode {
+        case .add:
+            guard let item = selectedMapItem else { return }
+            let addressString = item.placemark.title ?? item.name
+            let fav = FavoriteDestination(
+                name: trimmedName.isEmpty ? (item.name ?? "Favorite") : trimmedName,
+                latitude: item.placemark.coordinate.latitude,
+                longitude: item.placemark.coordinate.longitude,
+                iconName: selectedIcon,
+                address: addressString
+            )
+            viewModel.addFavoriteDestination(fav)
+            dismiss()
+            
+        case .edit(let existingFav):
+            let lat: Double
+            let lon: Double
+            let addressString: String?
+            
+            if let newItem = selectedMapItem {
+                lat = newItem.placemark.coordinate.latitude
+                lon = newItem.placemark.coordinate.longitude
+                addressString = newItem.placemark.title ?? newItem.name
+            } else if let existingCoord = existingCoordinate {
+                lat = existingCoord.latitude
+                lon = existingCoord.longitude
+                addressString = existingAddress
+            } else {
+                return
+            }
+            
+            let updated = FavoriteDestination(
+                id: existingFav.id,
+                name: trimmedName.isEmpty ? existingFav.name : trimmedName,
+                latitude: lat,
+                longitude: lon,
+                iconName: selectedIcon,
+                address: addressString
+            )
+            viewModel.updateFavoriteDestination(updated)
+            dismiss()
+        }
+    }
 }
+

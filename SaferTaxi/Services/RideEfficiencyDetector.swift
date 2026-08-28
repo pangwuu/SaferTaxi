@@ -75,6 +75,9 @@ enum RideEfficiencyDetector {
             let directDisplacementKm = haversineDistanceKm(from: first, to: last)
             if directDisplacementKm > 0.05 {
                 sinuosity = max(1.0, actualKm / directDisplacementKm)
+            } else if actualKm >= 0.5 {
+                // Extreme circular / loop detour where vehicle travels >500m but ends up near starting origin
+                sinuosity = min(15.0, actualKm / max(0.05, directDisplacementKm))
             }
         }
         

@@ -3,6 +3,7 @@ import Observation
 import CoreLocation
 import MapKit
 import AudioToolbox
+import AVFoundation
 import MessageUI
 import SwiftUI
 
@@ -34,7 +35,8 @@ class AppViewModel {
     var isDashboardMinimized: Bool = false
     
     // Escalation State
-    var escalationGraceRemaining: Int = 15
+    var escalationGraceRemaining: Int = 30
+    var escalationGraceEndTime: Date?
     private var preSOSRemainingTime: TimeInterval?
     private var preSOSTripEndTime: Date?
     
@@ -177,6 +179,77 @@ class AppViewModel {
             name: .routeDeviationResolved,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleWillEnterForeground),
+            name: UIApplication.willEnterForegroundNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleLocationDidUpdate),
+            name: .locationDidUpdate,
+            object: nil
+        )
+    }
+    
+    private var lastWallClockSyncTime: Date = .distantPast
+    
+    @objc func handleLocationDidUpdate() {
+        // Throttle to once per second — GPS fires frequently but
+        // wall-clock sync is just Date comparisons, no need per-ping
+        let now = Date()
+        guard now.timeIntervalSince(lastWallClockSyncTime) >= 1.0 else { return }
+        lastWallClockSyncTime = now
+        syncStateWithWallClockTime()
+    }
+    
+    @objc func handleWillEnterForeground() {
+        syncStateWithWallClockTime()
+    }
+    
+    func syncStateWithWallClockTime() {
+        let now = Date()
+        
+        switch currentState {
+        case .active:
+            guard let endTime = tripEndTime else { return }
+            if now >= endTime {
+                let graceDuration = TimeInterval(settings.escalationGraceDurationSeconds)
+                let finalSOSTime = endTime.addingTimeInterval(graceDuration)
+                if now >= finalSOSTime {
+                    // Passed both trip timer and grace duration while backgrounded/suspended
+                    stopTripTimer()
+                    stopGraceTimer()
+                    triggerFinalSOS()
+                } else {
+                    // Inside grace period
+                    stopTripTimer()
+                    enterEscalation(fromBackgroundSync: true, tripExpirationDate: endTime)
+                }
+            } else {
+                self.remainingTime = max(0, endTime.timeIntervalSince(now))
+                updateDisplayTimerString()
+            }
+            
+        case .escalation:
+            guard let graceEnd = escalationGraceEndTime else {
+                let graceDuration = TimeInterval(settings.escalationGraceDurationSeconds)
+                let derivedEnd = Date().addingTimeInterval(graceDuration)
+                self.escalationGraceEndTime = derivedEnd
+                return
+            }
+            if now >= graceEnd {
+                stopGraceTimer()
+                stopAlarmSound()
+                triggerFinalSOS()
+            } else {
+                self.escalationGraceRemaining = max(1, Int(ceil(graceEnd.timeIntervalSince(now))))
+            }
+            
+        case .idle, .onboarding, .sos:
+            break
+        }
     }
     
     @objc private func handleRouteDeviationResolved() {
@@ -479,9 +552,18 @@ class AppViewModel {
     }
     
     func addFavoriteDestination(_ favorite: FavoriteDestination) {
-        favoriteDestinations.removeAll(where: { $0.name == favorite.name })
+        favoriteDestinations.removeAll(where: { $0.id == favorite.id || $0.name.caseInsensitiveCompare(favorite.name) == .orderedSame })
         favoriteDestinations.append(favorite)
         saveFavoritesToStorage()
+    }
+    
+    func updateFavoriteDestination(_ updated: FavoriteDestination) {
+        if let index = favoriteDestinations.firstIndex(where: { $0.id == updated.id }) {
+            favoriteDestinations[index] = updated
+            saveFavoritesToStorage()
+        } else {
+            addFavoriteDestination(updated)
+        }
     }
     
     func removeFavoriteDestination(id: UUID) {
@@ -599,6 +681,8 @@ class AppViewModel {
         if !snapshotApprovedRoutes.isEmpty {
             locationManager.approvedRoutes = snapshotApprovedRoutes
             locationManager.approvedPolylines = snapshotApprovedPolylines
+        } else if !snapshotApprovedPolylines.isEmpty {
+            locationManager.approvedPolylines = snapshotApprovedPolylines
         } else if let route = snapshotRoute {
             locationManager.approvedRoutes = [route]
             locationManager.approvedPolylines = [route.polyline]
@@ -626,6 +710,13 @@ class AppViewModel {
         self.currentState = .active
         locationManager.configureForActiveTrip()
         locationManager.startUpdatingLocation()
+        
+        // Nudge WhenInUse users to upgrade to Always at trip start.
+        // iOS shows the "Change to Always Allow?" prompt — no blocking,
+        // trip proceeds regardless of what the user chooses.
+        if locationManager.authorizationStatus == .authorizedWhenInUse {
+            locationManager.requestPermissions()
+        }
         
         // Schedule future notification proactively
         notificationManager.scheduleAlert(at: endTime, soundName: settings.selectedSound.rawValue)
@@ -670,6 +761,7 @@ class AppViewModel {
         stopTripTimer()
         stopGraceTimer()
         stopAlarmSound()
+        escalationGraceEndTime = nil
         deviationTimer?.invalidate()
         deviationTimer = nil
         showRouteDeviationAlert = false
@@ -708,6 +800,8 @@ class AppViewModel {
         stopTripTimer()
         stopGraceTimer()
         stopAlarmSound()
+        escalationGraceEndTime = nil
+        notificationManager.cancelPendingSOSNotification()
         triggerFinalSOS()
     }
     
@@ -715,6 +809,9 @@ class AppViewModel {
     
     private func startTripTimer() {
         tripTimer?.invalidate()
+        if let endTime = tripEndTime {
+            self.remainingTime = max(0, endTime.timeIntervalSince(Date()))
+        }
         updateDisplayTimerString()
         
         tripTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -727,14 +824,26 @@ class AppViewModel {
                     self.wasConnected = self.networkMonitor.isConnected
                 }
                 
-                let step = 1.0 * self.simulationSpeedMultiplier
-                if self.remainingTime > step {
-                    self.remainingTime -= step
-                    self.updateDisplayTimerString()
+                if let endTime = self.tripEndTime {
+                    let now = Date()
+                    if now >= endTime {
+                        self.remainingTime = 0
+                        self.updateDisplayTimerString()
+                        self.tripTimerExpired()
+                    } else {
+                        self.remainingTime = endTime.timeIntervalSince(now)
+                        self.updateDisplayTimerString()
+                    }
                 } else {
-                    self.remainingTime = 0
-                    self.updateDisplayTimerString()
-                    self.tripTimerExpired()
+                    let step = 1.0 * self.simulationSpeedMultiplier
+                    if self.remainingTime > step {
+                        self.remainingTime -= step
+                        self.updateDisplayTimerString()
+                    } else {
+                        self.remainingTime = 0
+                        self.updateDisplayTimerString()
+                        self.tripTimerExpired()
+                    }
                 }
             }
         }
@@ -746,9 +855,11 @@ class AppViewModel {
     }
     
     private func updateDisplayTimerString() {
-        let totalSeconds = max(0, Int(remainingTime))
-        if totalSeconds >= 3600 {
-            let hours = min(99, totalSeconds / 3600)
+        let totalSeconds = max(0, Int(round(remainingTime)))
+        if totalSeconds >= 359940 {
+            displayTimerString = "99:59"
+        } else if totalSeconds >= 3600 {
+            let hours = totalSeconds / 3600
             let minutes = (totalSeconds % 3600) / 60
             displayTimerString = String(format: "%02d:%02d", hours, minutes)
         } else {
@@ -760,19 +871,36 @@ class AppViewModel {
     
     private func tripTimerExpired() {
         stopTripTimer()
-        
-        // No need to schedule here anymore as it was scheduled proactively
-        
-        // Move to escalation
         enterEscalation()
     }
     
-    private func enterEscalation() {
+    func enterEscalation(fromBackgroundSync: Bool = false, tripExpirationDate: Date? = nil) {
         currentState = .escalation
-        escalationGraceRemaining = 15
+        let graceSeconds = max(5, settings.escalationGraceDurationSeconds)
+        let now = Date()
+        
+        if fromBackgroundSync, let expDate = tripExpirationDate {
+            let graceEnd = expDate.addingTimeInterval(TimeInterval(graceSeconds))
+            self.escalationGraceEndTime = graceEnd
+            self.escalationGraceRemaining = max(1, Int(ceil(graceEnd.timeIntervalSince(now))))
+        } else {
+            let graceEnd = now.addingTimeInterval(TimeInterval(graceSeconds))
+            self.escalationGraceEndTime = graceEnd
+            self.escalationGraceRemaining = graceSeconds
+        }
         
         TripLogger.tripEscalationEntered(graceSeconds: escalationGraceRemaining)
-        notificationManager.scheduleEmergencySOSNotification()
+        
+        // Stage 1 Grace Notification (distinct from SOS notification)
+        notificationManager.scheduleEscalationGraceNotification(
+            at: now,
+            durationSeconds: escalationGraceRemaining,
+            soundName: settings.selectedSound.rawValue
+        )
+        // Pre-schedule Final SOS notification in case device remains locked/unresponsive
+        if let graceEnd = escalationGraceEndTime {
+            notificationManager.scheduleEmergencySOSNotification(at: graceEnd)
+        }
         
         if let endTime = self.tripEndTime {
             LiveActivityManager.shared.updateActivity(
@@ -787,17 +915,27 @@ class AppViewModel {
         // Play loudest alarm in foreground
         playAlarmSound()
         
-        // Start grace countdown timer
+        // Start grace countdown timer anchored to escalationGraceEndTime
         graceTimer?.invalidate()
         graceTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             guard let self else { return }
             MainActor.assumeIsolated {
-                let step = max(1, Int(self.simulationSpeedMultiplier))
-                if self.escalationGraceRemaining > step {
-                    self.escalationGraceRemaining -= step
+                if let graceEnd = self.escalationGraceEndTime {
+                    let now = Date()
+                    if now >= graceEnd {
+                        self.escalationGraceRemaining = 0
+                        self.gracePeriodExpired()
+                    } else {
+                        self.escalationGraceRemaining = max(1, Int(ceil(graceEnd.timeIntervalSince(now))))
+                    }
                 } else {
-                    self.escalationGraceRemaining = 0
-                    self.gracePeriodExpired()
+                    let step = max(1, Int(self.simulationSpeedMultiplier))
+                    if self.escalationGraceRemaining > step {
+                        self.escalationGraceRemaining -= step
+                    } else {
+                        self.escalationGraceRemaining = 0
+                        self.gracePeriodExpired()
+                    }
                 }
             }
         }
@@ -811,6 +949,8 @@ class AppViewModel {
     func extendTripFromEscalation(minutes: Int = 15) {
         stopGraceTimer()
         stopAlarmSound()
+        escalationGraceEndTime = nil
+        notificationManager.cancelEscalationAlerts()
         
         let extensionTime: TimeInterval = TimeInterval(minutes * 60)
         self.remainingTime = extensionTime
@@ -819,6 +959,7 @@ class AppViewModel {
         self.currentState = .active
         
         TripLogger.tripManualExtension(addedMinutes: minutes, newRemainingSeconds: extensionTime)
+        notificationManager.scheduleAlert(at: newEndTime, soundName: settings.selectedSound.rawValue)
         
         LiveActivityManager.shared.updateActivity(
             status: .onRoute,
@@ -834,11 +975,14 @@ class AppViewModel {
     private func gracePeriodExpired() {
         stopGraceTimer()
         stopAlarmSound()
+        escalationGraceEndTime = nil
         triggerFinalSOS()
     }
     
     private func triggerFinalSOS() {
         currentState = .sos
+        escalationGraceEndTime = nil
+        notificationManager.cancelPendingSOSNotification()
         notificationManager.scheduleEmergencySOSNotification()
         
         if let endTime = self.tripEndTime {
@@ -868,10 +1012,6 @@ class AppViewModel {
                 }
             }
         }
-        
-        // Sirens & Strobes remain OFF by default for user selection
-        // SirenManager.shared.startSiren()
-        // StrobeManager.shared.startStrobe()
         
         // Compile emergency info
         let loc = locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
@@ -919,8 +1059,30 @@ class AppViewModel {
     }
     
     func disarmSOSToPreviousState() {
+        disarmSOSToPreviousState { _ in }
+    }
+    
+    func disarmSOSToPreviousState(completion: @escaping (Bool) -> Void) {
+        if settings.requireBiometricsToEnd {
+            SecurityManager.shared.authenticateUser(reason: "Authenticate with Face ID to disarm emergency") { [weak self] success, _ in
+                guard let self = self else { return }
+                if success {
+                    self.executeDisarmSOSToPreviousState()
+                    completion(true)
+                } else {
+                    completion(false)
+                }
+            }
+        } else {
+            executeDisarmSOSToPreviousState()
+            completion(true)
+        }
+    }
+    
+    private func executeDisarmSOSToPreviousState() {
         SirenManager.shared.stopSiren()
         StrobeManager.shared.stopStrobe()
+        notificationManager.cancelEscalationAlerts()
         
         let restoredRemaining = max(10, self.preSOSRemainingTime ?? 300)
         let restoredEndTime = self.preSOSTripEndTime ?? Date().addingTimeInterval(restoredRemaining)
@@ -931,6 +1093,8 @@ class AppViewModel {
         
         self.preSOSRemainingTime = nil
         self.preSOSTripEndTime = nil
+        
+        notificationManager.scheduleAlert(at: restoredEndTime, soundName: self.settings.selectedSound.rawValue)
         
         let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
         LiveActivityManager.shared.updateActivity(
@@ -945,8 +1109,30 @@ class AppViewModel {
     }
     
     func disarmSOSAndResumeTrip(additionalMinutes: Int = 15) {
+        disarmSOSAndResumeTrip(additionalMinutes: additionalMinutes) { _ in }
+    }
+    
+    func disarmSOSAndResumeTrip(additionalMinutes: Int = 15, completion: @escaping (Bool) -> Void) {
+        if settings.requireBiometricsToEnd {
+            SecurityManager.shared.authenticateUser(reason: "Authenticate with Face ID to disarm emergency and extend trip") { [weak self] success, _ in
+                guard let self = self else { return }
+                if success {
+                    self.executeDisarmSOSAndResumeTrip(additionalMinutes: additionalMinutes)
+                    completion(true)
+                } else {
+                    completion(false)
+                }
+            }
+        } else {
+            executeDisarmSOSAndResumeTrip(additionalMinutes: additionalMinutes)
+            completion(true)
+        }
+    }
+    
+    private func executeDisarmSOSAndResumeTrip(additionalMinutes: Int) {
         SirenManager.shared.stopSiren()
         StrobeManager.shared.stopStrobe()
+        notificationManager.cancelEscalationAlerts()
         
         let extensionSeconds = TimeInterval(additionalMinutes * 60)
         let newEndTime = Date().addingTimeInterval(extensionSeconds)
@@ -956,6 +1142,8 @@ class AppViewModel {
         
         self.preSOSRemainingTime = nil
         self.preSOSTripEndTime = nil
+        
+        notificationManager.scheduleAlert(at: newEndTime, soundName: self.settings.selectedSound.rawValue)
         
         let progress = max(0, min(self.remainingTime / self.totalTripDuration, 1.0))
         LiveActivityManager.shared.updateActivity(
@@ -1001,6 +1189,13 @@ class AppViewModel {
     private func playAlarmSound() {
         let soundID = settings.selectedSound.systemSoundID
         
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers])
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            // Audio session configuration error fallback
+        }
+        
         // Play once immediately
         AudioServicesPlayAlertSound(soundID)
         
@@ -1014,6 +1209,7 @@ class AppViewModel {
     private func stopAlarmSound() {
         alarmLoopTimer?.invalidate()
         alarmLoopTimer = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
     
     // MARK: - Developer Testing Suite Helpers

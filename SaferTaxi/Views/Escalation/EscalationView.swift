@@ -41,7 +41,7 @@ struct EscalationView: View {
                         .frame(width: 150, height: 150)
                     
                     Circle()
-                        .trim(from: 0, to: CGFloat(viewModel.escalationGraceRemaining) / 15.0)
+                        .trim(from: 0, to: CGFloat(viewModel.escalationGraceRemaining) / CGFloat(max(1, viewModel.settings.escalationGraceDurationSeconds)))
                         .stroke(Color.red, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                         .frame(width: 150, height: 150)
                         .rotationEffect(.degrees(-90))

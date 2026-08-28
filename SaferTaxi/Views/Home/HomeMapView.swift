@@ -12,6 +12,7 @@ struct HomeMapView: View {
     @State private var useTollFreeRoute = false
     @State private var showAlertError = false
     @State private var alertMessage = ""
+    @State private var hasDismissedNoContactsBanner = false
     
     @FocusState private var isSearchFocused: Bool
     
@@ -21,7 +22,7 @@ struct HomeMapView: View {
     /// The currently displayed route based on toll-free toggle
     private var displayedRoute: MKRoute? {
         if viewModel.currentState == .active {
-            return viewModel.locationManager.originalRoute ?? viewModel.locationManager.currentRoute
+            return viewModel.locationManager.currentRoute ?? viewModel.locationManager.originalRoute
         }
         if useTollFreeRoute {
             return viewModel.locationManager.tollFreeRoute ?? viewModel.locationManager.currentRoute
@@ -117,9 +118,9 @@ struct HomeMapView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Color.appBackground)
         }
-        .sheet(isPresented: Bindable(viewModel).showLicensePlateScanner) {
-            LicensePlateScannerView()
-        }
+//        .sheet(isPresented: Bindable(viewModel).showLicensePlateScanner) {
+//            LicensePlateScannerView()
+//        }
         .alert("Authentication Error", isPresented: $showAlertError) {
             Button("OK", role: .cancel) { }
         } message: {
@@ -159,15 +160,15 @@ struct HomeMapView: View {
                 Spacer()
                 
                 HStack(spacing: 10) {
-                    Button(action: { viewModel.showLicensePlateScanner = true }) {
-                        Image(systemName: "camera.viewfinder")
-                            .font(.title3)
-                            .foregroundStyle(.cyan)
-                            .padding(10)
-                            .background(Color.panelBackground)
-                            .clipShape(Circle())
-                    }
-                    .accessibilityIdentifier("verifyTaxiButton")
+//                    Button(action: { viewModel.showLicensePlateScanner = true }) {
+//                        Image(systemName: "camera.viewfinder")
+//                            .font(.title3)
+//                            .foregroundStyle(.cyan)
+//                            .padding(10)
+//                            .background(Color.panelBackground)
+//                            .clipShape(Circle())
+//                    }
+//                    .accessibilityIdentifier("verifyTaxiButton")
                     
                     Button(action: { showRecents = true }) {
                         Image(systemName: "clock.arrow.circlepath")
@@ -285,10 +286,19 @@ struct HomeMapView: View {
                                             .background(Color.yellow.opacity(0.15))
                                             .clipShape(Circle())
                                         
-                                        Text(fav.name)
-                                            .font(.subheadline)
-                                            .fontWeight(.semibold)
-                                            .foregroundStyle(Color.primaryText)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(fav.name)
+                                                .font(.subheadline)
+                                                .fontWeight(.semibold)
+                                                .foregroundStyle(Color.primaryText)
+                                            
+                                            if let addr = fav.address, !addr.isEmpty {
+                                                Text(addr)
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.gray)
+                                                    .lineLimit(1)
+                                            }
+                                        }
                                         
                                         Spacer()
                                         
@@ -456,6 +466,49 @@ struct HomeMapView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 6)
         }
+        
+        if viewModel.contactsManager.savedContacts.isEmpty && !hasDismissedNoContactsBanner {
+            HStack(spacing: 8) {
+                Image(systemName: "person.crop.circle.badge.exclamationmark")
+                    .foregroundStyle(.orange)
+                
+                Button(action: {
+                    showSettings = true
+                }) {
+                    HStack(spacing: 4) {
+                        Text("No SOS contacts added.")
+                            .fontWeight(.semibold)
+                        Text("Add contacts")
+                            .fontWeight(.bold)
+                            .underline()
+                    }
+                    .font(.caption)
+                    .foregroundStyle(Color.primaryText)
+                }
+                .accessibilityIdentifier("addEmergencyContactsBannerButton")
+                
+                Spacer()
+                
+                Button(action: {
+                    withAnimation {
+                        hasDismissedNoContactsBanner = true
+                    }
+                }) {
+                    Image(systemName: "xmark")
+                        .font(.caption2)
+                        .foregroundStyle(.gray)
+                        .padding(4)
+                }
+                .accessibilityIdentifier("dismissNoContactsBannerButton")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.orange.opacity(0.18))
+            .cornerRadius(10)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 6)
+        }
     }
         
         // MARK: - Locate Me Button
@@ -516,7 +569,8 @@ struct HomeMapView: View {
                                 name: destName,
                                 latitude: mapItem.placemark.coordinate.latitude,
                                 longitude: mapItem.placemark.coordinate.longitude,
-                                iconName: "star.fill"
+                                iconName: "star.fill",
+                                address: mapItem.placemark.title ?? mapItem.name
                             )
                             viewModel.addFavoriteDestination(fav)
                         }
@@ -832,8 +886,12 @@ struct HomeMapCanvasView: View {
                     }
                     
                     // Draw alternative approved routes in the multi-route bundle as subtle dashed corridors
-                    if locationManager.approvedRoutes.count > 1 {
-                        ForEach(Array(locationManager.approvedRoutes.dropFirst().enumerated()), id: \.offset) { _, altRoute in
+                    let alternateRoutes = locationManager.approvedRoutes.filter { alt in
+                        guard let displayed = displayedRoute else { return true }
+                        return alt.polyline != displayed.polyline
+                    }
+                    if !alternateRoutes.isEmpty {
+                        ForEach(Array(alternateRoutes.enumerated()), id: \.offset) { _, altRoute in
                             MapPolyline(altRoute)
                                 .stroke(
                                     Color.cyan.opacity(0.40),

@@ -36,8 +36,6 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         content.title = "Trip Timer Expired"
         content.body = "Are you safe? Open SaferTaxi immediately to confirm."
         content.categoryIdentifier = "ST_EXPIRATION_ALERT"
-        
-        // Use standard system notification sound
         content.sound = UNNotificationSound.default
         
         let timeInterval = date.timeIntervalSince(Date())
@@ -49,9 +47,35 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(request)
     }
     
+    func scheduleEscalationGraceNotification(at date: Date, durationSeconds: Int, soundName: String) {
+        let content = UNMutableNotificationContent()
+        content.title = "Safety Check: Trip Timer Expired"
+        content.body = "Confirm you are safe within \(durationSeconds) seconds to prevent emergency escalation."
+        content.categoryIdentifier = "ST_EXPIRATION_ALERT"
+        content.sound = UNNotificationSound.default
+        
+        let timeInterval = max(0.1, date.timeIntervalSince(Date()))
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: timeInterval, repeats: false)
+        let request = UNNotificationRequest(identifier: "SaferTaxiEscalationGraceAlert", content: content, trigger: trigger)
+        
+        UNUserNotificationCenter.current().add(request)
+    }
+    
     func cancelAllAlerts() {
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+    
+    func cancelPendingSOSNotification() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["SaferTaxiEmergencySOS"])
+    }
+    
+    func cancelEscalationAlerts() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [
+            "SaferTaxiExpirationAlert",
+            "SaferTaxiEscalationGraceAlert",
+            "SaferTaxiEmergencySOS"
+        ])
     }
     
     func scheduleETAPushNotification(newETA: Date) {
@@ -116,13 +140,21 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(request)
     }
     
-    func scheduleEmergencySOSNotification() {
+    func scheduleEmergencySOSNotification(at date: Date? = nil) {
         let content = UNMutableNotificationContent()
         content.title = "EMERGENCY SOS ENGAGED"
         content.body = "Emergency SOS active. Live GPS location shared with emergency contacts."
+        content.categoryIdentifier = "ST_EMERGENCY_SOS"
         content.sound = UNNotificationSound.default
         
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
+        let timeInterval: TimeInterval
+        if let targetDate = date {
+            timeInterval = max(0.1, targetDate.timeIntervalSince(Date()))
+        } else {
+            timeInterval = 0.1
+        }
+        
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: timeInterval, repeats: false)
         let request = UNNotificationRequest(identifier: "SaferTaxiEmergencySOS", content: content, trigger: trigger)
         
         UNUserNotificationCenter.current().add(request)
@@ -154,8 +186,8 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        // Post notification when user taps Alert to ensure foreground escalation
-        if response.notification.request.content.categoryIdentifier == "ST_EXPIRATION_ALERT" {
+        let category = response.notification.request.content.categoryIdentifier
+        if category == "ST_EXPIRATION_ALERT" || category == "ST_EMERGENCY_SOS" {
             NotificationCenter.default.post(name: .alertTapped, object: nil)
         }
         completionHandler()

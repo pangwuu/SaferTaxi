@@ -30,6 +30,7 @@
 	<string>SaferTaxi monitors your route in real-time during active trips to detect deviations, track arrival ETAs, and protect your safety.</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>location</string>
 	</array>
 	<key>NSSupportsLiveActivities</key>

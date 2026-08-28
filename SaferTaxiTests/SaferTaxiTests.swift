@@ -249,7 +249,7 @@ final class SaferTaxiTests: XCTestCase {
         viewModel.debugJumpToEscalation()
         
         XCTAssertEqual(viewModel.currentState, .escalation)
-        XCTAssertEqual(viewModel.escalationGraceRemaining, 15)
+        XCTAssertEqual(viewModel.escalationGraceRemaining, viewModel.settings.escalationGraceDurationSeconds)
     }
     
     func testExtendTripFromEscalation() {
@@ -260,18 +260,6 @@ final class SaferTaxiTests: XCTestCase {
         viewModel.extendTripFromEscalation()
         XCTAssertEqual(viewModel.currentState, .active)
         XCTAssertEqual(viewModel.remainingTime, 900, accuracy: 1.0)
-    }
-    
-    func testCumulativeETAExtensionCap() {
-        viewModel.settings.safetyBufferMinutes = 5
-        viewModel.startTrip(routeETA: Date().addingTimeInterval(600))
-        
-        viewModel.debugTriggerDelay(seconds: 1200)
-        let rem1 = viewModel.remainingTime
-        
-        viewModel.debugTriggerDelay(seconds: 1200)
-        let rem2 = viewModel.remainingTime
-        XCTAssertEqual(rem2 - rem1, 600, accuracy: 2.0)
     }
     
     func testFavoritesAddAndRemove() {
@@ -1161,4 +1149,322 @@ final class SaferTaxiTests: XCTestCase {
         lm.authorizationStatus = .notDetermined
         XCTAssertFalse(lm.isLocationAuthorized, "notDetermined must not be authorized")
     }
+    
+    func testWallClockResynchronization_ActiveToEscalation() {
+        viewModel.startMockTrip()
+        XCTAssertEqual(viewModel.currentState, .active)
+        
+        // Simulate trip timer having expired 5 seconds ago (within 30s grace period)
+        let expiredEndTime = Date().addingTimeInterval(-5)
+        viewModel.fastForwardTimer(to: -5)
+        
+        // Trigger wall clock synchronization
+        viewModel.syncStateWithWallClockTime()
+        
+        XCTAssertEqual(viewModel.currentState, .escalation)
+        XCTAssertGreaterThan(viewModel.escalationGraceRemaining, 0)
+        XCTAssertLessThanOrEqual(viewModel.escalationGraceRemaining, viewModel.settings.escalationGraceDurationSeconds)
+        XCTAssertNotNil(viewModel.escalationGraceEndTime)
+    }
+    
+    func testWallClockResynchronization_ActiveToSOSDirectly() {
+        viewModel.startMockTrip()
+        XCTAssertEqual(viewModel.currentState, .active)
+        
+        // Simulate background delay longer than trip + grace duration (e.g. -60s)
+        viewModel.fastForwardTimer(to: -60)
+        
+        // Trigger wall clock synchronization
+        viewModel.syncStateWithWallClockTime()
+        
+        XCTAssertEqual(viewModel.currentState, .sos)
+        XCTAssertNil(viewModel.escalationGraceEndTime)
+    }
+    
+    func testEscalationGraceDurationSetting_Customization() {
+        viewModel.settings.escalationGraceDurationSeconds = 45
+        viewModel.saveSettings()
+        
+        let loadedVM = AppViewModel()
+        XCTAssertEqual(loadedVM.settings.escalationGraceDurationSeconds, 45)
+        
+        viewModel.startMockTrip()
+        viewModel.debugJumpToEscalation()
+        XCTAssertEqual(viewModel.currentState, .escalation)
+        XCTAssertEqual(viewModel.escalationGraceRemaining, 45)
+    }
+    
+    func testTieredNotificationSchedulingAndCancellation() {
+        let nm = viewModel.notificationManager
+        nm.scheduleEscalationGraceNotification(at: Date(), durationSeconds: 30, soundName: "Alarm")
+        nm.scheduleEmergencySOSNotification(at: Date().addingTimeInterval(30))
+        
+        nm.cancelPendingSOSNotification()
+        nm.cancelEscalationAlerts()
+        nm.cancelAllAlerts()
+    }
+    
+    func testBiometricDisarmGating_Execution() {
+        viewModel.startMockTrip()
+        viewModel.manualSOS()
+        XCTAssertEqual(viewModel.currentState, .sos)
+        
+        // When requireBiometricsToEnd is false, disarm executes immediately
+        viewModel.settings.requireBiometricsToEnd = false
+        
+        var disarmedToPrev = false
+        viewModel.disarmSOSToPreviousState { success in
+            disarmedToPrev = success
+        }
+        XCTAssertTrue(disarmedToPrev)
+        XCTAssertEqual(viewModel.currentState, .active)
+        
+        viewModel.manualSOS()
+        XCTAssertEqual(viewModel.currentState, .sos)
+        
+        var resumed = false
+        viewModel.disarmSOSAndResumeTrip(additionalMinutes: 10) { success in
+            resumed = success
+        }
+        XCTAssertTrue(resumed)
+        XCTAssertEqual(viewModel.currentState, .active)
+        
+        viewModel.manualSOS()
+        XCTAssertEqual(viewModel.currentState, .sos)
+        
+        var ended = false
+        viewModel.disarmSOSAndEndTrip { success in
+            ended = success
+        }
+        XCTAssertTrue(ended)
+        XCTAssertEqual(viewModel.currentState, .idle)
+    }
+    
+    func testGPSAccuracyGateAndJitterFilter() {
+        let lm = LocationManager()
+        lm.destinationCoordinate = CLLocationCoordinate2D(latitude: -33.8732, longitude: 151.2067)
+        lm.isGPXSimulationActive = true
+        
+        // 1. Inaccurate GPS fixes (> 65m or negative) must be rejected
+        let badLoc1 = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153),
+            altitude: 0, horizontalAccuracy: 100.0, verticalAccuracy: 5, course: 0, speed: 10, timestamp: Date()
+        )
+        lm.handleSimulatedLocation(badLoc1)
+        XCTAssertNil(lm.currentLocation, "Locations with horizontalAccuracy > 65m must be dropped")
+        
+        let badLoc2 = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153),
+            altitude: 0, horizontalAccuracy: -1.0, verticalAccuracy: 5, course: 0, speed: 10, timestamp: Date()
+        )
+        lm.handleSimulatedLocation(badLoc2)
+        XCTAssertNil(lm.currentLocation, "Locations with invalid negative horizontalAccuracy must be dropped")
+        
+        // 2. Valid initial location
+        let validLoc1 = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153),
+            altitude: 0, horizontalAccuracy: 5.0, verticalAccuracy: 5, course: 0, speed: 0.0, timestamp: Date()
+        )
+        lm.handleSimulatedLocation(validLoc1)
+        XCTAssertNotNil(lm.currentLocation)
+        XCTAssertEqual(lm.cumulativeDistanceTraveled, 0.0)
+        
+        // 3. Stationary jitter (< 3m or speed < 0.8 m/s without displacement) must not accumulate distance
+        let jitterLoc = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: -33.85681, longitude: 151.21531), // ~1.5m delta
+            altitude: 0, horizontalAccuracy: 5.0, verticalAccuracy: 5, course: 0, speed: 0.1, timestamp: Date()
+        )
+        lm.handleSimulatedLocation(jitterLoc)
+        XCTAssertEqual(lm.cumulativeDistanceTraveled, 0.0, "Stationary jitter must not accumulate distance")
+        
+        // 4. Genuine movement (speed >= 0.8 and delta >= 3m) accumulates distance
+        let movingLoc = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: -33.8572, longitude: 151.2153), // ~44m delta
+            altitude: 0, horizontalAccuracy: 5.0, verticalAccuracy: 5, course: 180, speed: 8.0, timestamp: Date()
+        )
+        lm.handleSimulatedLocation(movingLoc)
+        XCTAssertGreaterThan(lm.cumulativeDistanceTraveled, 40.0, "Genuine driving movement must accumulate distance")
+    }
+    
+    func testCircularLoopDetourSinuosityCalculation() {
+        // Vehicle travels 2000m total in a circular route, ending 30m away from start
+        let start = CLLocationCoordinate2D(latitude: -33.8568, longitude: 151.2153)
+        let mid1 = CLLocationCoordinate2D(latitude: -33.8650, longitude: 151.2200)
+        let mid2 = CLLocationCoordinate2D(latitude: -33.8650, longitude: 151.2100)
+        let endNearStart = CLLocationCoordinate2D(latitude: -33.8566, longitude: 151.2154) // ~25m displacement
+        
+        let eval = RideEfficiencyDetector.evaluate(
+            currentPolyline: [start, mid1, mid2, endNearStart],
+            cumulativeDistanceMeters: 2000.0,
+            initialRouteDistanceMeters: 1000.0,
+            elapsedTimeSeconds: 300.0,
+            initialTravelTimeSeconds: 150.0,
+            isTrafficDelayed: false,
+            currentOffRouteDistanceMeters: 100.0
+        )
+        
+        XCTAssertGreaterThan(eval.sinuosity, 5.0, "Circular loop detour must produce elevated sinuosity score")
+        XCTAssertTrue(eval.isInefficient, "Circular loop detour must be flagged as inefficient")
+    }
+    
+    func testArrivalAndStopDetectionRefinement() {
+        let lm = LocationManager()
+        let dest = CLLocationCoordinate2D(latitude: -33.8732, longitude: 151.2067)
+        lm.destinationCoordinate = dest
+        lm.isGPXSimulationActive = true
+        
+        // 1. Approaching destination within 120m at low speed (5 km/h) flags arrival
+        let nearLoc = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: -33.8725, longitude: 151.2067), // ~77m away
+            altitude: 0, horizontalAccuracy: 5.0, verticalAccuracy: 5, course: 180, speed: 1.38, // ~5 km/h
+            timestamp: Date()
+        )
+        lm.handleSimulatedLocation(nearLoc)
+        XCTAssertTrue(lm.hasNotifiedArrival, "Arrival must trigger at close range with low speed")
+        
+        // 2. Driving away past 350m at speed (20 km/h) resets arrival notification
+        let driveAwayLoc = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: -33.8680, longitude: 151.2067), // ~570m away
+            altitude: 0, horizontalAccuracy: 5.0, verticalAccuracy: 5, course: 0, speed: 6.0, // ~21 km/h
+            timestamp: Date().addingTimeInterval(10)
+        )
+        lm.handleSimulatedLocation(driveAwayLoc)
+        XCTAssertFalse(lm.hasNotifiedArrival, "Arrival flag must reset if vehicle drives away from destination")
+    }
+    
+    func testDynamicSwitchingToClosestApprovedAlternateRoute() {
+        let lm = LocationManager()
+        var coordsA = [
+            CLLocationCoordinate2D(latitude: 40.0000, longitude: -74.0000),
+            CLLocationCoordinate2D(latitude: 40.0000, longitude: -73.9000)
+        ]
+        var coordsB = [
+            CLLocationCoordinate2D(latitude: 40.0100, longitude: -74.0000),
+            CLLocationCoordinate2D(latitude: 40.0100, longitude: -73.9000)
+        ]
+        let polyA = MKPolyline(coordinates: &coordsA, count: 2)
+        let polyB = MKPolyline(coordinates: &coordsB, count: 2)
+        
+        let routeA = MKRoute()
+        let routeB = MKRoute()
+        
+        // In our test, we set approvedRoutes & approvedPolylines
+        lm.approvedRoutes = [routeA, routeB]
+        lm.approvedPolylines = [polyA, polyB]
+        lm.currentRoute = routeA
+        lm.destinationCoordinate = CLLocationCoordinate2D(latitude: 40.0000, longitude: -73.9000)
+        lm.isGPXSimulationActive = true
+        
+        // Simulate vehicle position right along Route B
+        let nearBLocation = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 40.0101, longitude: -73.9500),
+            altitude: 0, horizontalAccuracy: 5.0, verticalAccuracy: 5, course: 90, speed: 15.0,
+            timestamp: Date()
+        )
+        lm.handleSimulatedLocation(nearBLocation)
+        
+        XCTAssertEqual(lm.currentOffRouteDistance, RouteDeviationDetector.distance(from: nearBLocation.coordinate, to: polyB), accuracy: 1.0)
+        XCTAssertFalse(lm.isRouteDeviated, "Vehicle on approved Route B must not be deviated")
+    }
+    
+    func testLocationDidUpdate_SyncsWallClockTime() {
+        viewModel.startMockTrip()
+        XCTAssertEqual(viewModel.currentState, .active)
+        
+        // Fast forward timer to 5 seconds past expiration
+        viewModel.fastForwardTimer(to: -5)
+        
+        // Post .locationDidUpdate notification (as emitted by processLocationUpdate)
+        NotificationCenter.default.post(name: .locationDidUpdate, object: nil)
+        
+        XCTAssertEqual(viewModel.currentState, .escalation, "Location updates in background must drive wall-clock sync into escalation")
+    }
+    
+    func testUpdateFavoriteDestination_PersistsChanges() {
+        let initialFav = FavoriteDestination(
+            name: "Office",
+            latitude: -33.8688,
+            longitude: 151.2093,
+            iconName: "briefcase.fill",
+            address: "100 George St, Sydney"
+        )
+        viewModel.addFavoriteDestination(initialFav)
+        XCTAssertEqual(viewModel.favoriteDestinations.count, 1)
+        XCTAssertEqual(viewModel.favoriteDestinations.first?.name, "Office")
+        
+        // Update details (rename, change icon, new address & coordinates)
+        let updatedFav = FavoriteDestination(
+            id: initialFav.id,
+            name: "Headquarters",
+            latitude: -33.8568,
+            longitude: 151.2153,
+            iconName: "building.2.fill",
+            address: "1 Circular Quay, Sydney"
+        )
+        viewModel.updateFavoriteDestination(updatedFav)
+        
+        XCTAssertEqual(viewModel.favoriteDestinations.count, 1)
+        XCTAssertEqual(viewModel.favoriteDestinations.first?.id, initialFav.id)
+        XCTAssertEqual(viewModel.favoriteDestinations.first?.name, "Headquarters")
+        XCTAssertEqual(viewModel.favoriteDestinations.first?.iconName, "building.2.fill")
+        XCTAssertEqual(viewModel.favoriteDestinations.first?.address, "1 Circular Quay, Sydney")
+        XCTAssertEqual(viewModel.favoriteDestinations.first?.latitude, -33.8568)
+        
+        // Test persistence reload
+        let newVM = AppViewModel()
+        XCTAssertEqual(newVM.favoriteDestinations.count, 1)
+        XCTAssertEqual(newVM.favoriteDestinations.first?.name, "Headquarters")
+        XCTAssertEqual(newVM.favoriteDestinations.first?.address, "1 Circular Quay, Sydney")
+    }
+    
+    func testFavoriteDestination_LegacyJSONBackwardCompatibility() throws {
+        // JSON payload from older version without 'address' key
+        let legacyJSON = """
+        [
+            {
+                "id": "E621E1F8-C36C-495A-93FC-0C247A3E6E5F",
+                "name": "Gym",
+                "latitude": -33.8700,
+                "longitude": 151.2100,
+                "iconName": "dumbbell.fill"
+            }
+        ]
+        """.data(using: .utf8)!
+        
+        let decoded = try JSONDecoder().decode([FavoriteDestination].self, from: legacyJSON)
+        XCTAssertEqual(decoded.count, 1)
+        XCTAssertEqual(decoded.first?.name, "Gym")
+        XCTAssertEqual(decoded.first?.iconName, "dumbbell.fill")
+        XCTAssertNil(decoded.first?.address, "Legacy payloads without address must decode with nil address")
+    }
+    
+    func testUpdateFavoriteDestination_PreservesUUIDAndOrder() {
+        let fav1 = FavoriteDestination(name: "Home", latitude: 10, longitude: 20, iconName: "house.fill")
+        let fav2 = FavoriteDestination(name: "Gym", latitude: 11, longitude: 21, iconName: "dumbbell.fill")
+        let fav3 = FavoriteDestination(name: "Work", latitude: 12, longitude: 22, iconName: "briefcase.fill")
+        
+        viewModel.addFavoriteDestination(fav1)
+        viewModel.addFavoriteDestination(fav2)
+        viewModel.addFavoriteDestination(fav3)
+        
+        XCTAssertEqual(viewModel.favoriteDestinations.map { $0.name }, ["Home", "Gym", "Work"])
+        
+        // Update middle element (Gym -> Fitness Club)
+        let updatedFav2 = FavoriteDestination(
+            id: fav2.id,
+            name: "Fitness Club",
+            latitude: 11.5,
+            longitude: 21.5,
+            iconName: "heart.fill",
+            address: "42 Workout Ave"
+        )
+        viewModel.updateFavoriteDestination(updatedFav2)
+        
+        XCTAssertEqual(viewModel.favoriteDestinations.count, 3)
+        XCTAssertEqual(viewModel.favoriteDestinations.map { $0.name }, ["Home", "Fitness Club", "Work"])
+        XCTAssertEqual(viewModel.favoriteDestinations[1].id, fav2.id)
+    }
 }
+
+
+

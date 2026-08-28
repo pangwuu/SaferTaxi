@@ -29,7 +29,7 @@ struct SettingsView: View {
     private var locationStatusText: String {
         switch viewModel.locationManager.authorizationStatus {
         case .authorizedAlways, .authorizedWhenInUse:
-            return "Enabled (Active Trip Protection)"
+            return "Enabled"
         case .denied, .restricted:
             return "Denied - Please enable in iOS Settings"
         case .notDetermined:
@@ -185,6 +185,27 @@ struct SettingsView: View {
                         }
                     }
                     .onChange(of: viewModel.settings.etaDelayThresholdSeconds) { _, _ in
+                        viewModel.saveSettings()
+                    }
+                    
+                    Stepper(value: Bindable(viewModel).settings.escalationGraceDurationSeconds, in: 15...60, step: 15) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Image(systemName: "exclamationmark.shield")
+                                    .foregroundStyle(.blue)
+                                Text("Grace Period")
+                                    .font(.body)
+                                Text("\(viewModel.settings.escalationGraceDurationSeconds) sec")
+                                    .font(.body)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(.cyan)
+                            }
+                            Text("Countdown duration before emergency protocols engage after expiration")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: viewModel.settings.escalationGraceDurationSeconds) { _, _ in
                         viewModel.saveSettings()
                     }
                     

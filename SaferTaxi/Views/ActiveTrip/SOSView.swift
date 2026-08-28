@@ -6,6 +6,7 @@ struct SOSView: View {
     
     @State private var isCopied = false
     @State private var showDisarmOptions = false
+    @State private var showNoContactsAlert = false
     
     private var locationScriptText: String {
         let dest = viewModel.destinationName.isEmpty ? "my destination" : viewModel.destinationName
@@ -147,17 +148,22 @@ struct SOSView: View {
                 .padding(.horizontal, 16)
                 
                 // 3. Broadcast SMS Button
+                let hasContacts = !viewModel.contactsManager.savedContacts.isEmpty
                 Button(action: {
-                    viewModel.sendEmergencySMS()
+                    if hasContacts {
+                        viewModel.sendEmergencySMS()
+                    } else {
+                        showNoContactsAlert = true
+                    }
                 }) {
                     HStack(spacing: 14) {
                         ZStack {
                             Circle()
-                                .fill(Color.cyan.opacity(0.2))
+                                .fill(hasContacts ? Color.cyan.opacity(0.2) : Color.orange.opacity(0.2))
                                 .frame(width: 38, height: 38)
-                            Image(systemName: "message.fill")
+                            Image(systemName: hasContacts ? "message.fill" : "person.crop.circle.badge.exclamationmark")
                                 .font(.subheadline)
-                                .foregroundStyle(.cyan)
+                                .foregroundStyle(hasContacts ? .cyan : .orange)
                         }
                         
                         VStack(alignment: .leading, spacing: 2) {
@@ -165,9 +171,9 @@ struct SOSView: View {
                                 .font(.subheadline)
                                 .fontWeight(.bold)
                                 .foregroundStyle(.white)
-                            Text("Send GPS link to emergency contacts")
+                            Text(hasContacts ? "Send GPS link to emergency contacts" : "No contacts added · Tap to learn more")
                                 .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.7))
+                                .foregroundStyle(hasContacts ? .white.opacity(0.7) : .orange.opacity(0.9))
                         }
                         
                         Spacer()
@@ -177,8 +183,12 @@ struct SOSView: View {
                             .foregroundStyle(.white.opacity(0.5))
                     }
                     .padding(12)
-                    .appleUltraThinCard(cornerRadius: 16, strokeColor: Color.cyan.opacity(0.3))
+                    .appleUltraThinCard(
+                        cornerRadius: 16,
+                        strokeColor: hasContacts ? Color.cyan.opacity(0.3) : Color.orange.opacity(0.5)
+                    )
                 }
+                .accessibilityIdentifier("broadcastSMSButton")
                 .padding(.horizontal, 16)
                 
                 // 4. Siren & Strobe Controls
@@ -290,6 +300,11 @@ struct SOSView: View {
             Button("Dismiss", role: .cancel) { }
         } message: {
             Text("You are marking yourself safe. Choose whether to resume ride tracking or end your trip.")
+        }
+        .alert("No Emergency Contacts", isPresented: $showNoContactsAlert) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("You have not configured any emergency contacts. Please use the Call Emergency button to contact emergency dispatchers directly.")
         }
     }
 }
