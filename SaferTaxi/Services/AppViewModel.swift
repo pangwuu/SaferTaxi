@@ -576,6 +576,24 @@ class AppViewModel {
         saveFavoritesToStorage()
     }
     
+    func toggleFavoriteMapVisibility(id: UUID) {
+        if let index = favoriteDestinations.firstIndex(where: { $0.id == id }) {
+            favoriteDestinations[index].isVisibleOnMap.toggle()
+            saveFavoritesToStorage()
+        }
+    }
+    
+    func setAllFavoritesMapVisibility(_ isVisible: Bool) {
+        for i in 0..<favoriteDestinations.count {
+            favoriteDestinations[i].isVisibleOnMap = isVisible
+        }
+        saveFavoritesToStorage()
+    }
+    
+    var visibleFavoriteDestinations: [FavoriteDestination] {
+        favoriteDestinations.filter { $0.isVisibleOnMap }
+    }
+    
     var lastManualExtensionSeconds: TimeInterval? = nil
     var showUndoToast: Bool = false
     

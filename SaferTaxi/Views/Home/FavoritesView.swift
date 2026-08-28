@@ -29,7 +29,7 @@ struct FavoritesView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .listRowBackground(Color.clear)
                 } else {
-                    Section(header: Text("SAVED FAVORITES (\(viewModel.favoriteDestinations.count))")) {
+                    Section {
                         ForEach(viewModel.favoriteDestinations) { fav in
                             Button(action: {
                                 onSelect(fav)
@@ -62,6 +62,17 @@ struct FavoritesView: View {
                                     
                                     Spacer()
                                     
+                                    Button {
+                                        viewModel.toggleFavoriteMapVisibility(id: fav.id)
+                                    } label: {
+                                        Image(systemName: fav.isVisibleOnMap ? "eye.fill" : "eye.slash")
+                                            .font(.subheadline)
+                                            .foregroundStyle(fav.isVisibleOnMap ? .cyan : .gray.opacity(0.6))
+                                            .padding(6)
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(fav.isVisibleOnMap ? "Hide pin on map" : "Show pin on map")
+                                    
                                     Image(systemName: "chevron.right")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
@@ -85,6 +96,12 @@ struct FavoritesView: View {
                             }
                             .contextMenu {
                                 Button {
+                                    viewModel.toggleFavoriteMapVisibility(id: fav.id)
+                                } label: {
+                                    Label(fav.isVisibleOnMap ? "Hide from Map" : "Show on Map", systemImage: fav.isVisibleOnMap ? "eye.slash" : "eye")
+                                }
+                                
+                                Button {
                                     favoriteToEdit = fav
                                 } label: {
                                     Label("Edit Details", systemImage: "pencil")
@@ -99,6 +116,33 @@ struct FavoritesView: View {
                         }
                         .onDelete { offsets in
                             viewModel.removeFavoriteDestination(at: offsets)
+                        }
+                    } header: {
+                        HStack {
+                            Text("SAVED FAVORITES (\(viewModel.favoriteDestinations.count))")
+                            Spacer()
+                            Menu {
+                                Button {
+                                    viewModel.setAllFavoritesMapVisibility(true)
+                                } label: {
+                                    Label("Show All on Map", systemImage: "eye")
+                                }
+                                Button {
+                                    viewModel.setAllFavoritesMapVisibility(false)
+                                } label: {
+                                    Label("Hide All on Map", systemImage: "eye.slash")
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "map")
+                                    Text("\(viewModel.visibleFavoriteDestinations.count)/\(viewModel.favoriteDestinations.count) on map")
+                                    Image(systemName: "chevron.down")
+                                        .font(.caption2)
+                                }
+                                .font(.caption)
+                                .foregroundStyle(.cyan)
+                                .textCase(.none)
+                            }
                         }
                     }
                 }
@@ -152,6 +196,7 @@ struct FavoriteEditorSheet: View {
     
     @State private var name: String = ""
     @State private var selectedIcon: String = "star.fill"
+    @State private var isVisibleOnMap: Bool = true
     @State private var searchService = LocationSearchService()
     @State private var selectedMapItem: MKMapItem?
     @State private var selectedCompletion: MKLocalSearchCompletion?
@@ -184,6 +229,8 @@ struct FavoriteEditorSheet: View {
                             Label(label, systemImage: icon).tag(icon)
                         }
                     }
+                    
+                    Toggle("Show Pin on Map", isOn: $isVisibleOnMap)
                 }
                 
                 Section(header: Text(isEditingExistingLocation ? "Current & New Location" : "Search Location")) {
@@ -309,11 +356,13 @@ struct FavoriteEditorSheet: View {
         case .add:
             name = ""
             selectedIcon = "star.fill"
+            isVisibleOnMap = true
             existingCoordinate = nil
             existingAddress = nil
         case .edit(let fav):
             name = fav.name
             selectedIcon = fav.iconName
+            isVisibleOnMap = fav.isVisibleOnMap
             existingCoordinate = fav.coordinate
             existingAddress = fav.address
         }
@@ -331,7 +380,8 @@ struct FavoriteEditorSheet: View {
                 latitude: item.placemark.coordinate.latitude,
                 longitude: item.placemark.coordinate.longitude,
                 iconName: selectedIcon,
-                address: addressString
+                address: addressString,
+                isVisibleOnMap: isVisibleOnMap
             )
             viewModel.addFavoriteDestination(fav)
             dismiss()
@@ -359,7 +409,8 @@ struct FavoriteEditorSheet: View {
                 latitude: lat,
                 longitude: lon,
                 iconName: selectedIcon,
-                address: addressString
+                address: addressString,
+                isVisibleOnMap: isVisibleOnMap
             )
             viewModel.updateFavoriteDestination(updated)
             dismiss()

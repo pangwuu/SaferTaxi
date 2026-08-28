@@ -225,6 +225,23 @@ struct SettingsView: View {
                     .onChange(of: viewModel.settings.showRouteCorridorAndHistory) { _, _ in
                         viewModel.saveSettings()
                     }
+                    
+                    Toggle(isOn: Bindable(viewModel).settings.showFavoritesOnMap) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Image(systemName: "mappin.and.ellipse")
+                                    .foregroundStyle(.yellow)
+                                Text("Show Saved Locations on Map")
+                                    .font(.body)
+                            }
+                            Text("Display your chosen favorite pins on the map when idle")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: viewModel.settings.showFavoritesOnMap) { _, _ in
+                        viewModel.saveSettings()
+                    }
                 }
                 
                 // Section 3: Alarm Sound Selection

@@ -1464,7 +1464,77 @@ final class SaferTaxiTests: XCTestCase {
         XCTAssertEqual(viewModel.favoriteDestinations.map { $0.name }, ["Home", "Fitness Club", "Work"])
         XCTAssertEqual(viewModel.favoriteDestinations[1].id, fav2.id)
     }
+    
+    func testToggleFavoriteMapVisibility() {
+        let fav = FavoriteDestination(name: "Beach House", latitude: -33.8, longitude: 151.2, iconName: "house.fill")
+        viewModel.addFavoriteDestination(fav)
+        XCTAssertTrue(viewModel.favoriteDestinations.first?.isVisibleOnMap == true)
+        XCTAssertEqual(viewModel.visibleFavoriteDestinations.count, 1)
+        
+        // Toggle OFF
+        viewModel.toggleFavoriteMapVisibility(id: fav.id)
+        XCTAssertFalse(viewModel.favoriteDestinations.first?.isVisibleOnMap == true)
+        XCTAssertEqual(viewModel.visibleFavoriteDestinations.count, 0)
+        
+        // Toggle ON
+        viewModel.toggleFavoriteMapVisibility(id: fav.id)
+        XCTAssertTrue(viewModel.favoriteDestinations.first?.isVisibleOnMap == true)
+        XCTAssertEqual(viewModel.visibleFavoriteDestinations.count, 1)
+    }
+    
+    func testSetAllFavoritesMapVisibility() {
+        let fav1 = FavoriteDestination(name: "Home", latitude: 10, longitude: 20, iconName: "house.fill")
+        let fav2 = FavoriteDestination(name: "Gym", latitude: 11, longitude: 21, iconName: "dumbbell.fill")
+        viewModel.addFavoriteDestination(fav1)
+        viewModel.addFavoriteDestination(fav2)
+        XCTAssertEqual(viewModel.visibleFavoriteDestinations.count, 2)
+        
+        // Hide All
+        viewModel.setAllFavoritesMapVisibility(false)
+        XCTAssertEqual(viewModel.visibleFavoriteDestinations.count, 0)
+        XCTAssertFalse(viewModel.favoriteDestinations[0].isVisibleOnMap)
+        XCTAssertFalse(viewModel.favoriteDestinations[1].isVisibleOnMap)
+        
+        // Show All
+        viewModel.setAllFavoritesMapVisibility(true)
+        XCTAssertEqual(viewModel.visibleFavoriteDestinations.count, 2)
+        XCTAssertTrue(viewModel.favoriteDestinations[0].isVisibleOnMap)
+        XCTAssertTrue(viewModel.favoriteDestinations[1].isVisibleOnMap)
+    }
+    
+    func testFavoriteDestination_DefaultVisibilityBackwardCompatibility() throws {
+        let legacyJSON = """
+        [
+            {
+                "id": "A121E1F8-C36C-495A-93FC-0C247A3E6E5F",
+                "name": "Cafe",
+                "latitude": -33.8700,
+                "longitude": 151.2100,
+                "iconName": "cup.and.saucer.fill"
+            }
+        ]
+        """.data(using: .utf8)!
+        
+        let decoded = try JSONDecoder().decode([FavoriteDestination].self, from: legacyJSON)
+        XCTAssertEqual(decoded.count, 1)
+        XCTAssertTrue(decoded.first?.isVisibleOnMap == true, "Legacy payloads without isVisibleOnMap must default to true")
+    }
+    
+    func testAppSettings_ShowFavoritesOnMapPersistence() {
+        viewModel.settings.showFavoritesOnMap = false
+        viewModel.saveSettings()
+        
+        let loadedVM = AppViewModel()
+        XCTAssertFalse(loadedVM.settings.showFavoritesOnMap)
+        
+        viewModel.settings.showFavoritesOnMap = true
+        viewModel.saveSettings()
+        
+        let reloadedVM = AppViewModel()
+        XCTAssertTrue(reloadedVM.settings.showFavoritesOnMap)
+    }
 }
+
 
 
 

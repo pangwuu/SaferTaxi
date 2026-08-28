@@ -43,6 +43,8 @@ struct HomeMapView: View {
                 destinationName: viewModel.destinationName,
                 isActive: viewModel.currentState == .active,
                 showRouteCorridor: viewModel.settings.showRouteCorridorAndHistory,
+                showFavoritesOnMap: viewModel.settings.showFavoritesOnMap,
+                favoriteDestinations: viewModel.favoriteDestinations,
                 showRouteDeviationAlert: viewModel.showRouteDeviationAlert,
                 displayedRoute: displayedRoute,
                 onMapTapped: {
@@ -822,6 +824,8 @@ struct HomeMapCanvasView: View {
     let destinationName: String
     let isActive: Bool
     let showRouteCorridor: Bool
+    let showFavoritesOnMap: Bool
+    let favoriteDestinations: [FavoriteDestination]
     let showRouteDeviationAlert: Bool
     let displayedRoute: MKRoute?
     let onMapTapped: () -> Void
@@ -868,6 +872,21 @@ struct HomeMapCanvasView: View {
                     }
                 } else {
                     UserAnnotation()
+                }
+                
+                // MARK: - Selectable Favorite Destination Pins (Idle / Pre-Trip)
+                if showFavoritesOnMap && !isActive {
+                    ForEach(favoriteDestinations.filter { $0.isVisibleOnMap }) { fav in
+                        let favMapItem: MKMapItem = {
+                            let item = MKMapItem(placemark: MKPlacemark(coordinate: fav.coordinate))
+                            item.name = fav.name
+                            return item
+                        }()
+                        
+                        Marker(fav.name, systemImage: fav.iconName, coordinate: fav.coordinate)
+                            .tint(.yellow)
+                            .tag(favMapItem)
+                    }
                 }
                 
                 if let selectedMapItem {
