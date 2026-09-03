@@ -18,23 +18,6 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
-	<key>CFBundleVersion</key>
-	<string>1</string>
-	<key>NSCameraUsageDescription</key>
-	<string>SaferTaxi requires camera access to scan and verify taxi license plates and medallions.</string>
-	<key>NSFaceIDUsageDescription</key>
-	<string>SaferTaxi uses FaceID to verify you are the one ending the trip.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>SaferTaxi requires background location access to verify you arrive safely and update your ride timer.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>SaferTaxi monitors your route in real-time during active trips to detect deviations, track arrival ETAs, and protect your safety.</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>audio</string>
-		<string>location</string>
-	</array>
-	<key>NSSupportsLiveActivities</key>
-	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -45,6 +28,22 @@
 				<string>safertaxi</string>
 			</array>
 		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>NSCameraUsageDescription</key>
+	<string>SaferTaxi requires camera access to scan and verify taxi license plates and medallions.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>SaferTaxi uses FaceID to verify you are the one ending the trip.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>SaferTaxi requires background location access to verify you arrive safely and update your ride timer.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>SaferTaxi monitors your route in real-time during active trips to detect deviations, track arrival ETAs, and protect your safety.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

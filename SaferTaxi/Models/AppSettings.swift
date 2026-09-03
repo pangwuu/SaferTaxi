@@ -7,7 +7,7 @@ enum AlarmSound: String, CaseIterable, Codable, Hashable {
     
     var systemSoundID: UInt32 {
         switch self {
-        case .alarm: return 1304
+        case .alarm: return AppConstants.SoundIDs.alertSiren
         case .apex: return 1321
         case .beacon: return 1324
         }
@@ -23,6 +23,8 @@ struct AppSettings: Codable, Hashable {
     var routeCorridorBufferMeters: Double = 500.0
     var escalationGraceDurationSeconds: Int = 30
     var showFavoritesOnMap: Bool = true
+    var autoPromptShareOnTripStart: Bool = false
+    var includeGoogleMapsFallbackLink: Bool = true
     
     init(
         requireBiometricsToEnd: Bool = false,
@@ -32,7 +34,9 @@ struct AppSettings: Codable, Hashable {
         showRouteCorridorAndHistory: Bool = true,
         routeCorridorBufferMeters: Double = 500.0,
         escalationGraceDurationSeconds: Int = 30,
-        showFavoritesOnMap: Bool = true
+        showFavoritesOnMap: Bool = true,
+        autoPromptShareOnTripStart: Bool = false,
+        includeGoogleMapsFallbackLink: Bool = true
     ) {
         self.requireBiometricsToEnd = requireBiometricsToEnd
         self.selectedSound = selectedSound
@@ -42,11 +46,14 @@ struct AppSettings: Codable, Hashable {
         self.routeCorridorBufferMeters = routeCorridorBufferMeters
         self.escalationGraceDurationSeconds = escalationGraceDurationSeconds
         self.showFavoritesOnMap = showFavoritesOnMap
+        self.autoPromptShareOnTripStart = autoPromptShareOnTripStart
+        self.includeGoogleMapsFallbackLink = includeGoogleMapsFallbackLink
     }
     
     enum CodingKeys: String, CodingKey {
         case requireBiometricsToEnd, selectedSound, safetyBufferMinutes, etaDelayThresholdSeconds
         case showRouteCorridorAndHistory, routeCorridorBufferMeters, escalationGraceDurationSeconds, showFavoritesOnMap
+        case autoPromptShareOnTripStart, includeGoogleMapsFallbackLink
     }
     
     init(from decoder: Decoder) throws {
@@ -59,6 +66,8 @@ struct AppSettings: Codable, Hashable {
         self.routeCorridorBufferMeters = try container.decodeIfPresent(Double.self, forKey: .routeCorridorBufferMeters) ?? 500.0
         self.escalationGraceDurationSeconds = try container.decodeIfPresent(Int.self, forKey: .escalationGraceDurationSeconds) ?? 30
         self.showFavoritesOnMap = try container.decodeIfPresent(Bool.self, forKey: .showFavoritesOnMap) ?? true
+        self.autoPromptShareOnTripStart = try container.decodeIfPresent(Bool.self, forKey: .autoPromptShareOnTripStart) ?? false
+        self.includeGoogleMapsFallbackLink = try container.decodeIfPresent(Bool.self, forKey: .includeGoogleMapsFallbackLink) ?? true
     }
 }
 

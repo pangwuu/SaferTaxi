@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import MapKit
 
 struct FavoriteDestination: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
@@ -45,6 +46,12 @@ struct FavoriteDestination: Identifiable, Codable, Equatable {
     
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+    
+    var mapItem: MKMapItem {
+        let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
+        item.name = name
+        return item
     }
 }
 

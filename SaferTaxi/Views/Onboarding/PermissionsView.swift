@@ -8,7 +8,7 @@ struct PermissionsView: View {
     
     var body: some View {
         ZStack {
-            Color(uiColor: .systemGroupedBackground)
+            Color.appBackground
                 .ignoresSafeArea()
             
             VStack(spacing: 24) {

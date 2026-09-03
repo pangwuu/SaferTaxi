@@ -244,7 +244,44 @@ struct SettingsView: View {
                     }
                 }
                 
-                // Section 3: Alarm Sound Selection
+                // Section 3: Trip Sharing & Safety Messages
+                Section(header: Text("Trip Sharing & Safety Messages"), footer: Text("When starting a trip or sharing your live ETA, SaferTaxi compiles Apple & Google Maps route links for your contacts.")) {
+                    Toggle(isOn: Bindable(viewModel).settings.autoPromptShareOnTripStart) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Image(systemName: "paperplane.fill")
+                                    .foregroundStyle(.blue)
+                                Text("Auto-Prompt Share on Trip Start")
+                                    .font(.body)
+                            }
+                            Text("Automatically open the message composer when you begin monitoring")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: viewModel.settings.autoPromptShareOnTripStart) { _, _ in
+                        viewModel.saveSettings()
+                    }
+                    
+                    Toggle(isOn: Bindable(viewModel).settings.includeGoogleMapsFallbackLink) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Image(systemName: "map.fill")
+                                    .foregroundStyle(.green)
+                                Text("Include Google Maps Web Link")
+                                    .font(.body)
+                            }
+                            Text("Includes a universal Google Maps URL for contacts on Android or web")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: viewModel.settings.includeGoogleMapsFallbackLink) { _, _ in
+                        viewModel.saveSettings()
+                    }
+                }
+                
+                // Section 4: Alarm Sound Selection
                 Section(header: Text("Emergency Alarm Sound")) {
                     ForEach(AlarmSound.allCases, id: \.self) { sound in
                         Button(action: {

@@ -19,7 +19,6 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             initialExpectedTravelTime = nil
             isRouteDeviated = false
             deviationStartTime = nil
-            lastDistanceToDestination = nil
             routeHistory = []
             currentOffRouteDistance = 0
             stationaryStartTime = nil
@@ -29,9 +28,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             isInefficientRideDetected = false
             inefficientRideDetails = ""
             initialRouteDistance = 0
+            hasRealRouteBaseline = false
+            expectedRouteSinuosity = 1.0
             tripStartTime = nil
             currentGPSPolyline = []
-            consecutiveAnomalyPings = 0
+            anomalyEvidenceScore = 0.0
             approvedRoutes = []
             approvedPolylines = []
             smoothedSpeedKmh = 0.0
@@ -46,13 +47,13 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     private var lastAutoRerouteEvaluationTime: Date = .distantPast
     
     var dynamicOffRouteThreshold: CLLocationDistance {
-        if smoothedSpeedKmh <= 45.0 {
-            return 500.0
-        } else if smoothedSpeedKmh >= 80.0 {
-            return 1200.0
+        if smoothedSpeedKmh <= AppConstants.SpeedThresholds.lowSpeedKmh {
+            return AppConstants.DistanceThresholds.offRouteLowMeters
+        } else if smoothedSpeedKmh >= AppConstants.SpeedThresholds.highSpeedKmh {
+            return AppConstants.DistanceThresholds.offRouteHighMeters
         } else {
-            let factor = (smoothedSpeedKmh - 45.0) / (80.0 - 45.0)
-            return 500.0 + (factor * 700.0)
+            let factor = (smoothedSpeedKmh - AppConstants.SpeedThresholds.lowSpeedKmh) / (AppConstants.SpeedThresholds.highSpeedKmh - AppConstants.SpeedThresholds.lowSpeedKmh)
+            return AppConstants.DistanceThresholds.offRouteLowMeters + (factor * (AppConstants.DistanceThresholds.offRouteHighMeters - AppConstants.DistanceThresholds.offRouteLowMeters))
         }
     }
     
@@ -78,7 +79,6 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     var minDistanceToDestination: CLLocationDistance? = nil
     var movingAwayStartTime: Date? = nil
     var simulationSpeedMultiplier: Double = 1.0
-    private var lastDistanceToDestination: CLLocationDistance? = nil
     
     // Unscheduled stop tracking
     var stationaryStartTime: Date? = nil
@@ -91,9 +91,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     var isInefficientRideDetected: Bool = false
     var inefficientRideDetails: String = ""
     var initialRouteDistance: CLLocationDistance = 0
+    var hasRealRouteBaseline: Bool = false
+    var expectedRouteSinuosity: Double = 1.0
     var tripStartTime: Date? = nil
     var currentGPSPolyline: [CLLocationCoordinate2D] = []
-    var consecutiveAnomalyPings: Int = 0
+    var anomalyEvidenceScore: Double = 0.0
     
     // Locked Baseline Route (Does not change on recalculation)
     var originalRoute: MKRoute? = nil
@@ -179,9 +181,9 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         }
     }
     
-    private func checkStationaryTimeout() {
+    func checkStationaryTimeout() {
         guard let startTime = stationaryStartTime, !isUnscheduledStopDetected else { return }
-        if (Date().timeIntervalSince(startTime) * simulationSpeedMultiplier) >= 180 {
+        if (Date().timeIntervalSince(startTime) * simulationSpeedMultiplier) >= AppConstants.Timeouts.stationaryTimeoutSeconds {
             isUnscheduledStopDetected = true
             NotificationCenter.default.post(name: .unscheduledStopDetected, object: nil)
         }
@@ -249,6 +251,8 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         lastLocationForPolyline = nil
         currentOffRouteDistance = 0
         initialRouteDistance = 0
+        hasRealRouteBaseline = false
+        expectedRouteSinuosity = 1.0
         tripStartTime = nil
         stationaryStartTime = nil
         isUnscheduledStopDetected = false
@@ -256,8 +260,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         isRouteDeviated = false
         minDistanceToDestination = nil
         movingAwayStartTime = nil
-        lastDistanceToDestination = nil
-        consecutiveAnomalyPings = 0
+        anomalyEvidenceScore = 0.0
         isInefficientRideDetected = false
         inefficientRideDetails = ""
         hasNotifiedArrival = false
@@ -295,7 +298,15 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     }
     
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
-        self.currentHeading = newHeading
+        guard newHeading.headingAccuracy >= 0 else { return }
+        if let last = currentHeading {
+            let diff = abs(newHeading.trueHeading - last.trueHeading)
+            if diff >= 2.0 || abs(newHeading.magneticHeading - last.magneticHeading) >= 2.0 {
+                self.currentHeading = newHeading
+            }
+        } else {
+            self.currentHeading = newHeading
+        }
     }
     
     func handleSimulatedLocation(_ location: CLLocation) {
@@ -318,11 +329,11 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             let distToDest = location.distance(from: destLocation)
             
             if !hasNotifiedArrival {
-                if distToDest <= 50 || (distToDest <= 150 && speedKmh < 10.0) {
+                if distToDest <= AppConstants.DistanceThresholds.arrivalImmediateMeters || (distToDest <= AppConstants.DistanceThresholds.arrivalApproachMeters && speedKmh < AppConstants.SpeedThresholds.arrivalSpeedKmh) {
                     hasNotifiedArrival = true
                     NotificationCenter.default.post(name: .arrivedAtDestination, object: nil)
                 }
-            } else if distToDest > 350 && speedKmh > 15.0 {
+            } else if distToDest > AppConstants.DistanceThresholds.departureResetMeters && speedKmh > AppConstants.SpeedThresholds.departureSpeedKmh {
                 // Vehicle moved away from destination after arrival was flagged
                 hasNotifiedArrival = false
             }
@@ -331,8 +342,12 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             if let lastDist = lastLocationForDistance {
                 let delta = location.distance(from: lastDist)
                 let isMoving = location.speed >= 0.8 || delta >= 15.0
-                if delta >= 3.0 && delta < 600 && isMoving {
+                if isMoving && delta >= 3.0 && delta < 600 {
                     cumulativeDistanceTraveled += delta
+                }
+                // Always update reference point on significant movement to prevent
+                // cascading GPS jump rejections that permanently stall accumulation
+                if delta >= 3.0 {
                     lastLocationForDistance = location
                 }
             } else {
@@ -353,9 +368,14 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 tripStartTime = Date()
             }
             
-            // Track initial optimal distance if set
-            if initialRouteDistance == 0 {
-                initialRouteDistance = currentRoute?.distance ?? 2000.0
+            // Track initial optimal distance if set (retry until real route distance arrives)
+            if initialRouteDistance == 0 || !hasRealRouteBaseline {
+                if let routeDist = currentRoute?.distance {
+                    initialRouteDistance = routeDist
+                    hasRealRouteBaseline = true
+                } else if initialRouteDistance == 0 {
+                    initialRouteDistance = 2000.0
+                }
             }
             
             // Log GPS Location Telemetry
@@ -367,8 +387,8 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             )
             
             // Evaluate Core ML & Heuristic Efficiency (throttled to every 30 seconds or on GPX simulation)
-            let shouldEvaluateEfficiency = isGPXSimulationActive || Date().timeIntervalSince(lastEfficiencyEvaluationTime) >= 30.0
-            if initialRouteDistance > 100, let startTime = tripStartTime, shouldEvaluateEfficiency {
+            let shouldEvaluateEfficiency = isGPXSimulationActive || Date().timeIntervalSince(lastEfficiencyEvaluationTime) >= AppConstants.Timeouts.efficiencyEvaluationIntervalSeconds
+            if hasRealRouteBaseline, initialRouteDistance > 100, let startTime = tripStartTime, shouldEvaluateEfficiency {
                 lastEfficiencyEvaluationTime = Date()
                 let elapsedTime = Date().timeIntervalSince(startTime) * simulationSpeedMultiplier
                 let initialTime = initialExpectedTravelTime ?? currentRoute?.expectedTravelTime ?? 600
@@ -385,13 +405,15 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     elapsedTimeSeconds: elapsedTime,
                     initialTravelTimeSeconds: initialTime,
                     isTrafficDelayed: isTrafficDelayed,
-                    currentOffRouteDistanceMeters: currentOffRouteDistance
+                    currentOffRouteDistanceMeters: currentOffRouteDistance,
+                    expectedRouteSinuosity: expectedRouteSinuosity
                 )
                 
                 var willFireScamAlert = false
                 if eval.isInefficient {
-                    consecutiveAnomalyPings += 1
-                    if consecutiveAnomalyPings >= 3 && !isInefficientRideDetected {
+                    let evidenceWeight = eval.isCoreMLAnomalous ? AppConstants.AnomalyDetection.mlEvidenceWeight : AppConstants.AnomalyDetection.heuristicEvidenceWeight
+                    anomalyEvidenceScore += evidenceWeight
+                    if anomalyEvidenceScore >= AppConstants.AnomalyDetection.evidenceThreshold && !isInefficientRideDetected {
                         willFireScamAlert = true
                         isInefficientRideDetected = true
                         inefficientRideDetails = eval.detailsMessage
@@ -402,7 +424,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                         )
                     }
                 } else {
-                    consecutiveAnomalyPings = max(0, consecutiveAnomalyPings - 1)
+                    anomalyEvidenceScore = max(0, anomalyEvidenceScore - AppConstants.AnomalyDetection.normalDecayRate)
                 }
                 
                 let actualKm = cumulativeDistanceTraveled / 1000.0
@@ -417,7 +439,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     isCoreMLAnomalous: eval.isCoreMLAnomalous,
                     confidencePercent: Int(eval.detourProbability * 100),
                     isHeuristicTrigger: eval.isInefficient,
-                    consecutiveAnomalyPings: consecutiveAnomalyPings,
+                    anomalyEvidenceScore: anomalyEvidenceScore,
                     isAlertFired: willFireScamAlert
                 )
             }
@@ -445,8 +467,9 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 if approvedRoutes.count > 1 {
                     var closestRoute: MKRoute? = nil
                     var closestDist: Double = .greatestFiniteMagnitude
-                    for r in approvedRoutes {
-                        let d = RouteDeviationDetector.distance(from: location.coordinate, to: r.polyline)
+                    for (index, r) in approvedRoutes.enumerated() {
+                        let poly = (index < approvedPolylines.count) ? approvedPolylines[index] : r.polyline
+                        let d = RouteDeviationDetector.distance(from: location.coordinate, to: poly)
                         if d < closestDist {
                             closestDist = d
                             closestRoute = r
@@ -461,7 +484,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             }
             
             // Unscheduled stop tracking (speed < 5 km/h for 3 mins continuous when >40m from destination)
-            if speedKmh < 5.0 && distToDest > 40 {
+            if speedKmh < AppConstants.SpeedThresholds.stationaryKmh && distToDest > AppConstants.DistanceThresholds.stationaryMinDistanceToDestMeters {
                 if stationaryStartTime == nil {
                     stationaryStartTime = Date()
                 }
@@ -491,7 +514,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     deviationStartTime = Date()
                 } else if let startTime = deviationStartTime {
                     deviationSeconds = Int(Date().timeIntervalSince(startTime) * simulationSpeedMultiplier)
-                    if deviationSeconds >= 45 && !isRouteDeviated {
+                    if deviationSeconds >= AppConstants.Timeouts.routeDeviationGraceSeconds && !isRouteDeviated {
                         willFireDeviationAlert = true
                         isRouteDeviated = true
                         NotificationCenter.default.post(name: .routeDeviationDetected, object: nil)
@@ -499,10 +522,10 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                 }
                 
                 // Dynamic Auto-Reroute Check: When off-route, attempt quiet dynamic rerouting
-                if isOffRoute && !isMovingAway && Date().timeIntervalSince(lastAutoRerouteEvaluationTime) >= 30.0 {
+                if isOffRoute && !isMovingAway && Date().timeIntervalSince(lastAutoRerouteEvaluationTime) >= AppConstants.Timeouts.autoRerouteCooldownSeconds {
                     evaluateDynamicReroute(from: location.coordinate, to: destLocation.coordinate, currentDistToDest: distToDest)
                 }
-            } else if currentOffRouteDistance < 150.0 {
+            } else if currentOffRouteDistance < AppConstants.DistanceThresholds.onRouteRecoveryMeters {
                 // Vehicle has genuinely returned to/remained inside the approved corridor bundle
                 deviationStartTime = nil
                 if isRouteDeviated {
@@ -564,7 +587,6 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     self.currentETA = newETA
                     self.currentOffRouteDistance = 0
                     self.deviationStartTime = nil
-                    self.consecutiveAnomalyPings = 0
                     
                     let deltaMinutes = max(0, Int(round(etaDelta / 60.0)))
                     NotificationCenter.default.post(
@@ -581,12 +603,27 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         }
     }
     
+    private var activeDirectionsTask: MKDirections?
+    private var activeTollFreeDirectionsTask: MKDirections?
+    
+    func cancelActiveRouteCalculations() {
+        activeDirectionsTask?.cancel()
+        activeDirectionsTask = nil
+        activeTollFreeDirectionsTask?.cancel()
+        activeTollFreeDirectionsTask = nil
+        isCalculatingRoute = false
+    }
+    
     func calculateRoute(to destination: CLLocationCoordinate2D, avoidTolls: Bool = false, completion: @escaping (MKRoute?, Date?, Error?) -> Void) {
         let currentLoc = currentLocation ?? CLLocation(latitude: -33.8688, longitude: 151.2093)
         
         if !avoidTolls {
             isCalculatingRoute = true
+            activeDirectionsTask?.cancel()
+        } else {
+            activeTollFreeDirectionsTask?.cancel()
         }
+        
         let request = MKDirections.Request()
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: currentLoc.coordinate))
         request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
@@ -599,10 +636,21 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         }
         
         let directions = MKDirections(request: request)
+        if avoidTolls {
+            activeTollFreeDirectionsTask = directions
+        } else {
+            activeDirectionsTask = directions
+        }
+        
         directions.calculate { [weak self] response, error in
             guard let self = self else { return }
             DispatchQueue.main.async {
-                if !avoidTolls {
+                if avoidTolls {
+                    guard self.activeTollFreeDirectionsTask === directions else { return }
+                    self.activeTollFreeDirectionsTask = nil
+                } else {
+                    guard self.activeDirectionsTask === directions else { return }
+                    self.activeDirectionsTask = nil
                     self.isCalculatingRoute = false
                 }
                 
@@ -635,6 +683,14 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             completion?(nil, nil)
             return
         }
+        if force && !isAcceptedDetour {
+            self.approvedRoutes = []
+            self.approvedPolylines = []
+        }
+        if !force && isGPXSimulationActive {
+            completion?(currentRoute, currentETA)
+            return
+        }
         if !force && consecutiveRouteFailures >= maxRouteRetries {
             completion?(nil, nil)
             return
@@ -663,14 +719,18 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
                     self.originalPolyline = route.polyline
                     self.initialRouteDistance = self.cumulativeDistanceTraveled + route.distance
                     self.initialExpectedTravelTime = route.expectedTravelTime
+                    self.hasRealRouteBaseline = true
                     if let loc = self.currentLocation {
+                        let dispKm = RideEfficiencyDetector.haversineDistanceKm(from: loc.coordinate, to: dest)
+                        let routeKm = route.distance / 1000.0
+                        self.expectedRouteSinuosity = dispKm > 0.05 ? max(1.0, routeKm / dispKm) : 1.0
                         self.minDistanceToDestination = loc.distance(from: CLLocation(latitude: dest.latitude, longitude: dest.longitude))
                     }
                     self.isRouteDeviated = false
                     self.deviationStartTime = nil
                     self.movingAwayStartTime = nil
                     self.currentOffRouteDistance = 0
-                    self.consecutiveAnomalyPings = 0
+                    self.anomalyEvidenceScore = 0.0
                 }
                 self.currentRoute = route
                 self.routeError = nil
@@ -738,15 +798,5 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
             }
         }
     }
-}
-
-extension Notification.Name {
-    static let arrivedAtDestination = Notification.Name("arrivedAtDestination")
-    static let routeDeviationDetected = Notification.Name("routeDeviationDetected")
-    static let routeDeviationResolved = Notification.Name("routeDeviationResolved")
-    static let unscheduledStopDetected = Notification.Name("unscheduledStopDetected")
-    static let inefficientRideDetected = Notification.Name("inefficientRideDetected")
-    static let routeAutoAdjusted = Notification.Name("routeAutoAdjusted")
-    static let locationDidUpdate = Notification.Name("locationDidUpdate")
 }
 

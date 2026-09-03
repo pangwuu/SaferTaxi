@@ -9,7 +9,7 @@ class ContactsManager {
         loadContactsFromStorage()
     }
     
-    private let storageKey = "SaferTaxiSavedContacts"
+    private let storageKey = AppConstants.StorageKeys.savedContacts
     
     func saveContactsToStorage() {
         if let encoded = try? JSONEncoder().encode(savedContacts) {

@@ -8,7 +8,7 @@ struct ContactsSetupView: View {
     
     var body: some View {
         ZStack {
-            Color(uiColor: .systemGroupedBackground)
+            Color.appBackground
                 .ignoresSafeArea()
             
             VStack(spacing: 0) {
@@ -94,7 +94,7 @@ struct ContactsSetupView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background(Color.appBackground)
             }
         }
         .sheet(isPresented: $showPicker) {

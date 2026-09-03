@@ -35,7 +35,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = "Trip Timer Expired"
         content.body = "Are you safe? Open SaferTaxi immediately to confirm."
-        content.categoryIdentifier = "ST_EXPIRATION_ALERT"
+        content.categoryIdentifier = AppConstants.NotificationCategories.expirationAlert
         content.sound = UNNotificationSound.default
         
         let timeInterval = date.timeIntervalSince(Date())
@@ -51,7 +51,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = "Safety Check: Trip Timer Expired"
         content.body = "Confirm you are safe within \(durationSeconds) seconds to prevent emergency escalation."
-        content.categoryIdentifier = "ST_EXPIRATION_ALERT"
+        content.categoryIdentifier = AppConstants.NotificationCategories.expirationAlert
         content.sound = UNNotificationSound.default
         
         let timeInterval = max(0.1, date.timeIntervalSince(Date()))
@@ -76,20 +76,6 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
             "SaferTaxiEscalationGraceAlert",
             "SaferTaxiEmergencySOS"
         ])
-    }
-    
-    func scheduleETAPushNotification(newETA: Date) {
-        let content = UNMutableNotificationContent()
-        content.title = "Ride Timer Extended"
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        content.body = "Traffic delayed arrival. Safety timer extended to \(formatter.string(from: newETA))."
-        content.sound = UNNotificationSound.default
-        
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
-        let request = UNNotificationRequest(identifier: "SaferTaxiETAExtension", content: content, trigger: trigger)
-        
-        UNUserNotificationCenter.current().add(request)
     }
     
     func scheduleTestPushNotification() {
@@ -144,7 +130,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = "EMERGENCY SOS ENGAGED"
         content.body = "Emergency SOS active. Live GPS location shared with emergency contacts."
-        content.categoryIdentifier = "ST_EMERGENCY_SOS"
+        content.categoryIdentifier = AppConstants.NotificationCategories.emergencySOS
         content.sound = UNNotificationSound.default
         
         let timeInterval: TimeInterval
@@ -178,7 +164,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .list, .sound])
+        completionHandler([.banner, .sound, .badge])
     }
     
     func userNotificationCenter(
@@ -187,13 +173,9 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let category = response.notification.request.content.categoryIdentifier
-        if category == "ST_EXPIRATION_ALERT" || category == "ST_EMERGENCY_SOS" {
+        if category == AppConstants.NotificationCategories.expirationAlert || category == AppConstants.NotificationCategories.emergencySOS {
             NotificationCenter.default.post(name: .alertTapped, object: nil)
         }
         completionHandler()
     }
-}
-
-extension Notification.Name {
-    static let alertTapped = Notification.Name("alertTapped")
 }

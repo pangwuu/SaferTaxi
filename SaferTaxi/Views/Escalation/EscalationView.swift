@@ -5,6 +5,7 @@ struct EscalationView: View {
     
     @State private var isFlashState = false
     @State private var flashTimer: Timer?
+    @State private var showCustomExtensionSheet = false
     
     var body: some View {
         ZStack {
@@ -90,17 +91,22 @@ struct EscalationView: View {
                         .accessibilityIdentifier("imSafeButton")
                         
                         Button(action: {
-                            viewModel.extendTripFromEscalation(minutes: 30)
+                            showCustomExtensionSheet = true
                         }) {
-                            Text("+30 Min")
-                                .font(.subheadline)
-                                .fontWeight(.bold)
-                                .foregroundStyle(.black)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 48)
-                                .background(Color.white)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            HStack(spacing: 4) {
+                                Image(systemName: "slider.horizontal.3")
+                                    .font(.caption)
+                                Text("Custom")
+                                    .font(.subheadline)
+                            }
+                            .fontWeight(.bold)
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
+                        .accessibilityIdentifier("customExtensionButton")
                     }
                     
                     Button(action: {
@@ -122,6 +128,12 @@ struct EscalationView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 30)
             }
+        }
+        .sheet(isPresented: $showCustomExtensionSheet) {
+            TimeExtensionSheet(viewModel: viewModel)
+                .presentationDetents([.fraction(0.62), .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Color.appBackground)
         }
         .onAppear {
             startFlashing()

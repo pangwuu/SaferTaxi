@@ -4,18 +4,6 @@ import LocalAuthentication
 class SecurityManager {
     static let shared = SecurityManager()
     
-    func canUseBiometrics() -> Bool {
-        let context = LAContext()
-        var error: NSError?
-        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
-    }
-    
-    func canUseAuthentication() -> Bool {
-        let context = LAContext()
-        var error: NSError?
-        return context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
-    }
-    
     func authenticateUser(reason: String, completion: @escaping (Bool, Error?) -> Void) {
         let context = LAContext()
         context.localizedCancelTitle = "Cancel"

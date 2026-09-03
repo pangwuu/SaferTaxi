@@ -28,17 +28,17 @@ class SirenManager {
                 audioPlayer?.play()
             } else {
                 // High-visibility fallback using AudioServices alert sound
-                AudioServicesPlayAlertSound(1304) // Alarm sound
+                AudioServicesPlayAlertSound(AppConstants.SoundIDs.alertSiren)
                 systemAlarmTimer?.invalidate()
                 systemAlarmTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
-                    AudioServicesPlayAlertSound(1304)
+                    AudioServicesPlayAlertSound(AppConstants.SoundIDs.alertSiren)
                 }
             }
             
             isPlaying = true
         } catch {
             // Fallback to system alert sound on error
-            AudioServicesPlayAlertSound(1304)
+            AudioServicesPlayAlertSound(AppConstants.SoundIDs.alertSiren)
             isPlaying = true
         }
     }

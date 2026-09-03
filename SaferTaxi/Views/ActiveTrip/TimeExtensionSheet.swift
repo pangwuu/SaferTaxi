@@ -141,7 +141,11 @@ struct TimeExtensionSheet: View {
             // Confirm Extension Button (Sleek Gradient Pill)
             Button(action: {
                 withAnimation {
-                    viewModel.extendTripManually(minutes: selectedMinutes)
+                    if viewModel.currentState == .escalation {
+                        viewModel.extendTripFromEscalation(minutes: selectedMinutes)
+                    } else {
+                        viewModel.extendTripManually(minutes: selectedMinutes)
+                    }
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 dismiss()

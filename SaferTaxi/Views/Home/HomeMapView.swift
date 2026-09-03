@@ -47,10 +47,6 @@ struct HomeMapView: View {
                 favoriteDestinations: viewModel.favoriteDestinations,
                 showRouteDeviationAlert: viewModel.showRouteDeviationAlert,
                 displayedRoute: displayedRoute,
-                onMapTapped: {
-                    isSearchFocused = false
-                    dismissKeyboard()
-                },
                 onSelectDestination: { mapItem in
                     selectItem(mapItem)
                 }
@@ -120,25 +116,41 @@ struct HomeMapView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Color.appBackground)
         }
-//        .sheet(isPresented: Bindable(viewModel).showLicensePlateScanner) {
-//            LicensePlateScannerView()
-//        }
+        .sheet(isPresented: Bindable(viewModel).showSMSComposer) {
+            SMSComposerView(
+                recipients: viewModel.smsRecipients,
+                body: viewModel.smsBody
+            ) { _ in }
+        }
+        .sheet(isPresented: Bindable(viewModel).showShareSheet) {
+            ActivityView(activityItems: viewModel.shareSheetItems)
+        }
         .alert("Authentication Error", isPresented: $showAlertError) {
             Button("OK", role: .cancel) { }
         } message: {
             Text(alertMessage)
         }
         .onChange(of: isSearchFocused) { _, newValue in
-            if newValue && viewModel.currentState != .active {
-                selectedMapItem = nil
+            if newValue {
+                if viewModel.currentState != .active {
+                    selectedMapItem = nil
+                }
+                let center = viewModel.locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
+                searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
             }
         }
         .onChange(of: selectedMapItem) { _, newItem in
+            // Dismiss keyboard & search on any map interaction (POI tap or empty-space deselect)
+            isSearchFocused = false
+            dismissKeyboard()
+            
             if let item = newItem, viewModel.currentState != .active {
                 let itemCoord = item.placemark.coordinate
                 if viewModel.destinationCoordinate?.latitude != itemCoord.latitude || viewModel.destinationCoordinate?.longitude != itemCoord.longitude {
                     viewModel.selectDestination(item.name ?? "Destination", coordinate: itemCoord)
                 }
+            } else if newItem == nil && viewModel.currentState != .active {
+                viewModel.clearSelectedDestination()
             }
         }
     }
@@ -162,16 +174,6 @@ struct HomeMapView: View {
                 Spacer()
                 
                 HStack(spacing: 10) {
-//                    Button(action: { viewModel.showLicensePlateScanner = true }) {
-//                        Image(systemName: "camera.viewfinder")
-//                            .font(.title3)
-//                            .foregroundStyle(.cyan)
-//                            .padding(10)
-//                            .background(Color.panelBackground)
-//                            .clipShape(Circle())
-//                    }
-//                    .accessibilityIdentifier("verifyTaxiButton")
-                    
                     Button(action: { showRecents = true }) {
                         Image(systemName: "clock.arrow.circlepath")
                             .font(.title3)
@@ -587,12 +589,8 @@ struct HomeMapView: View {
                     Button(action: {
                         withAnimation {
                             self.selectedMapItem = nil
-                            viewModel.locationManager.currentRoute = nil
-                            viewModel.locationManager.currentETA = nil
-                            viewModel.locationManager.destinationCoordinate = nil
-                            viewModel.locationManager.tollFreeRoute = nil
-                            viewModel.locationManager.tollFreeETA = nil
-                            useTollFreeRoute = false
+                            self.useTollFreeRoute = false
+                            viewModel.clearSelectedDestination()
                         }
                     }) {
                         Image(systemName: "xmark.circle.fill")
@@ -670,9 +668,47 @@ struct HomeMapView: View {
                     }
                 }
                 
-                // Start Monitoring Button
                 let isRouteValid = viewModel.locationManager.currentETA != nil && viewModel.locationManager.routeError == nil && !viewModel.locationManager.isCalculatingRoute
                 
+                // Share Trip Actions Row
+                HStack(spacing: 8) {
+                    Button(action: {
+                        viewModel.shareTripWithEmergencyContacts()
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.subheadline)
+                            Text("Share Trip with Contacts")
+                                .font(.subheadline)
+                                .fontWeight(.semibold)
+                        }
+                        .foregroundStyle(isRouteValid ? .cyan : .gray)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Color.cyan.opacity(isRouteValid ? 0.12 : 0.05))
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule().stroke(isRouteValid ? Color.cyan.opacity(0.3) : Color.gray.opacity(0.2), lineWidth: 1)
+                        )
+                    }
+                    .disabled(!isRouteValid)
+                    .accessibilityIdentifier("preTripShareButton")
+                    
+                    Button(action: {
+                        viewModel.shareTripWithEmergencyContacts(forceShareSheet: true)
+                    }) {
+                        Image(systemName: "ellipsis")
+                            .font(.subheadline)
+                            .foregroundStyle(isRouteValid ? Color.primaryText : .gray)
+                            .padding(11)
+                            .background(Color.cardBorder)
+                            .clipShape(Circle())
+                    }
+                    .disabled(!isRouteValid)
+                    .accessibilityIdentifier("preTripMoreShareOptionsButton")
+                }
+                
+                // Start Monitoring Button
                 Button(action: {
                     if let selectedETA = (useTollFreeRoute ? viewModel.locationManager.tollFreeETA : viewModel.locationManager.currentETA) ?? viewModel.locationManager.currentETA {
                         withAnimation {
@@ -810,725 +846,3 @@ struct HomeMapView: View {
             return formatter.string(from: date)
         }
     }
-
-// MARK: - Isolated Map Canvas View
-// Owns ALL GPS-frequency observation to prevent parent re-evaluation cascades
-
-struct HomeMapCanvasView: View {
-    @Binding var position: MapCameraPosition
-    @Binding var selectedMapItem: MKMapItem?
-    var scope: Namespace.ID
-    var locationManager: LocationManager
-    var searchService: LocationSearchService
-    let destinationCoordinate: CLLocationCoordinate2D?
-    let destinationName: String
-    let isActive: Bool
-    let showRouteCorridor: Bool
-    let showFavoritesOnMap: Bool
-    let favoriteDestinations: [FavoriteDestination]
-    let showRouteDeviationAlert: Bool
-    let displayedRoute: MKRoute?
-    let onMapTapped: () -> Void
-    let onSelectDestination: (MKMapItem) -> Void
-    
-    // Computed internally from locationManager — NOT in HomeMapView.body
-    private var corridorColor: Color {
-        let dist = locationManager.currentOffRouteDistance
-        let threshold = locationManager.dynamicOffRouteThreshold
-        if showRouteDeviationAlert || dist >= threshold * 2.0 {
-            return .red
-        } else if dist >= threshold {
-            return .orange
-        } else {
-            return .cyan
-        }
-    }
-    
-    private var drivenPathColor: Color {
-        if locationManager.currentOffRouteDistance >= locationManager.dynamicOffRouteThreshold {
-            return corridorColor
-        } else {
-            return Color(red: 0.0, green: 0.48, blue: 1.0)
-        }
-    }
-    
-    private func historyOpacity(total: Int, index: Int) -> Double {
-        let diff = Double(max(0, total - 1 - index))
-        return max(0.12, 0.45 - diff * 0.1)
-    }
-    
-    var body: some View {
-        MapReader { proxy in
-            Map(position: $position, selection: $selectedMapItem, scope: scope) {
-                // MARK: - Native Directional Navigation Puck with Live Rotating Beam & Arrow
-                if let curLoc = locationManager.currentLocation {
-                    Annotation("My Location", coordinate: curLoc.coordinate) {
-                        NativeNavigationPuckView(
-                            location: curLoc,
-                            heading: locationManager.currentHeading,
-                            destinationCoordinate: destinationCoordinate,
-                            isActive: isActive
-                        )
-                    }
-                } else {
-                    UserAnnotation()
-                }
-                
-                // MARK: - Selectable Favorite Destination Pins (Idle / Pre-Trip)
-                if showFavoritesOnMap && !isActive {
-                    ForEach(favoriteDestinations.filter { $0.isVisibleOnMap }) { fav in
-                        let favMapItem: MKMapItem = {
-                            let item = MKMapItem(placemark: MKPlacemark(coordinate: fav.coordinate))
-                            item.name = fav.name
-                            return item
-                        }()
-                        
-                        Marker(fav.name, systemImage: fav.iconName, coordinate: fav.coordinate)
-                            .tint(.yellow)
-                            .tag(favMapItem)
-                    }
-                }
-                
-                if let selectedMapItem {
-                    Marker(selectedMapItem.name ?? "Destination", coordinate: selectedMapItem.placemark.coordinate)
-                        .tint(.cyan)
-                } else if let destCoord = destinationCoordinate, isActive {
-                    Marker(destinationName.isEmpty ? "Destination" : destinationName, coordinate: destCoord)
-                        .tint(.cyan)
-                }
-                
-                if showRouteCorridor {
-                    // Draw historical route as a faint dashed gray line if a detour was taken
-                    if let previousRoute = locationManager.routeHistory.last {
-                        MapPolyline(previousRoute)
-                            .stroke(Color.gray.opacity(0.35), style: StrokeStyle(lineWidth: 3.5, dash: [6, 4]))
-                    }
-                    
-                    // Draw alternative approved routes in the multi-route bundle as subtle dashed corridors
-                    let alternateRoutes = locationManager.approvedRoutes.filter { alt in
-                        guard let displayed = displayedRoute else { return true }
-                        return alt.polyline != displayed.polyline
-                    }
-                    if !alternateRoutes.isEmpty {
-                        ForEach(Array(alternateRoutes.enumerated()), id: \.offset) { _, altRoute in
-                            MapPolyline(altRoute)
-                                .stroke(
-                                    Color.cyan.opacity(0.40),
-                                    style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round, dash: [6, 4])
-                                )
-                        }
-                    }
-                    
-                    // Draw primary safety corridor buffer along the active route
-                    if let route = displayedRoute {
-                        MapPolyline(route)
-                            .stroke(
-                                corridorColor.opacity(0.22),
-                                style: StrokeStyle(lineWidth: 28, lineCap: .round, lineJoin: .round)
-                            )
-                    }
-                }
-                
-                // Primary planned route line ahead (Crisp Cyan)
-                if let route = displayedRoute {
-                    MapPolyline(route)
-                        .stroke(
-                            Color.cyan.opacity(0.75),
-                            style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round)
-                        )
-                }
-                
-                // Actual driven path (Vivid Royal Blue behind user; Orange/Red if deviating)
-                if isActive && locationManager.currentGPSPolyline.count >= 2 {
-                    MapPolyline(coordinates: locationManager.currentGPSPolyline)
-                        .stroke(
-                            drivenPathColor,
-                            style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round)
-                        )
-                }
-            }
-            .safeAreaPadding(.bottom, isActive ? 240 : (selectedMapItem != nil ? 220 : 0))
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-            .mapStyle(.standard(elevation: .flat))
-            .onTapGesture {
-                onMapTapped()
-            }
-            .gesture(
-                LongPressGesture(minimumDuration: 0.35)
-                    .sequenced(before: DragGesture(minimumDistance: 0))
-                    .onEnded { value in
-                        switch value {
-                        case .second(true, let drag):
-                            if let location = drag?.location, !isActive, let coordinate = proxy.convert(location, from: .local) {
-                                let generator = UIImpactFeedbackGenerator(style: .medium)
-                                generator.prepare()
-                                generator.impactOccurred()
-                                
-                                searchService.reverseGeocode(coordinate: coordinate) { mapItem in
-                                    if let mapItem = mapItem {
-                                        withAnimation(.easeInOut(duration: 0.25)) {
-                                            self.onSelectDestination(mapItem)
-                                        }
-                                    }
-                                }
-                            }
-                        default:
-                            break
-                        }
-                    }
-            )
-            .onAppear {
-                let center = locationManager.currentLocation?.coordinate ?? CLLocationCoordinate2D(latitude: -33.8688, longitude: 151.2093)
-                searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
-            }
-            .onChange(of: locationManager.currentLocation?.coordinate.latitude) { _, _ in
-                if let center = locationManager.currentLocation?.coordinate {
-                    searchService.updateRegion(MKCoordinateRegion(center: center, latitudinalMeters: 50000, longitudinalMeters: 50000))
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Isolated Active Trip Top Capsule View
-
-struct ActiveTripTopCapsuleView: View {
-    var viewModel: AppViewModel
-    var onOpenSettings: () -> Void
-    
-    var body: some View {
-        if let toastMsg = viewModel.routeAdjustedToastMessage {
-            // Priority 0: Auto-Reroute Non-Intrusive Pill
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.triangle.branch")
-                    .foregroundStyle(.cyan)
-                    .font(.caption)
-                Text(toastMsg)
-                    .font(.caption)
-                    .fontWeight(.bold)
-                    .foregroundStyle(Color.primaryText)
-                Spacer()
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                    .font(.caption)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .appleGlassCard(cornerRadius: 14, strokeColor: Color.cyan.opacity(0.4))
-            .transition(.move(edge: .top).combined(with: .opacity))
-            
-        } else if viewModel.showRouteDeviationAlert {
-            // Priority 1: Deviation Alert
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.shield.fill")
-                        .foregroundStyle(.red)
-                        .font(.title2)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Route Deviation Detected")
-                            .font(.headline)
-                            .fontWeight(.bold)
-                            .foregroundStyle(Color.primaryText)
-                        Text("Vehicle off planned route. SOS in \(viewModel.deviationPromptSecondsRemaining)s")
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.orange)
-                    }
-                    Spacer()
-                }
-                
-                HStack(spacing: 10) {
-                    Button(action: {
-                        withAnimation {
-                            viewModel.acceptDetour()
-                        }
-                    }) {
-                        Text("I'm Okay")
-                            .font(.caption)
-                            .fontWeight(.bold)
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(Color.green)
-                            .clipShape(Capsule())
-                    }
-                    
-                    Spacer()
-                    
-                    Button(action: {
-                        viewModel.manualSOS()
-                    }) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "exclamationmark.shield.fill")
-                            Text("SOS")
-                        }
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(Color.red)
-                        .clipShape(Capsule())
-                    }
-                }
-            }
-            .padding(14)
-            .appleGlassCard(cornerRadius: 18, strokeColor: Color.red.opacity(0.5))
-            .shadow(color: Color.red.opacity(0.3), radius: 10, x: 0, y: 4)
-            
-        } else if viewModel.showUnscheduledStopBanner {
-            // Priority 2: Unscheduled Stop
-            HStack(spacing: 10) {
-                Image(systemName: "pause.circle.fill")
-                    .foregroundStyle(.orange)
-                    .font(.title3)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Unscheduled Stop Detected")
-                        .font(.subheadline)
-                        .fontWeight(.bold)
-                        .foregroundStyle(Color.primaryText)
-                    Text("Vehicle stopped for >3 mins")
-                        .font(.caption2)
-                        .foregroundStyle(Color.secondaryText)
-                }
-                Spacer()
-                Button(action: {
-                    withAnimation { viewModel.acknowledgeUnscheduledStop() }
-                }) {
-                    Text("I'm Okay")
-                    .font(.caption)
-                    .fontWeight(.bold)
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Color.green)
-                    .clipShape(Capsule())
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .appleGlassCard(cornerRadius: 16, strokeColor: Color.orange.opacity(0.4))
-            
-        } else if viewModel.showInefficientRideBanner {
-            // Priority 3: Inefficient Route / Long Detour
-            HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.yellow)
-                    .font(.title3)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Long Detour Detected")
-                        .font(.subheadline)
-                        .fontWeight(.bold)
-                        .foregroundStyle(Color.primaryText)
-                    Text(viewModel.inefficientRideDetailsText.isEmpty ? "Ride is significantly longer than original route." : viewModel.inefficientRideDetailsText)
-                        .font(.caption2)
-                        .foregroundStyle(Color.secondaryText)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Button(action: {
-                    withAnimation { viewModel.dismissInefficientRideBanner() }
-                }) {
-                    Text("Dismiss")
-                    .font(.caption)
-                    .fontWeight(.bold)
-                    .foregroundStyle(Color.primaryText)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.cardBorder)
-                    .clipShape(Capsule())
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .appleGlassCard(cornerRadius: 16, strokeColor: Color.yellow.opacity(0.4))
-            
-        } else if viewModel.locationManager.currentOffRouteDistance >= viewModel.locationManager.dynamicOffRouteThreshold * 0.6 || viewModel.locationManager.movingAwayStartTime != nil {
-            // Priority 4: Off-Route Notice (threshold scales with speed)
-            HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                    .font(.caption)
-                Text(viewModel.locationManager.currentOffRouteDistance >= viewModel.locationManager.dynamicOffRouteThreshold * 0.6 ? "Off Planned Route (+\(Int(viewModel.locationManager.currentOffRouteDistance))m) · Monitoring" : "Heading Away from Destination · Monitoring")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.orange)
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .appleGlassCard(cornerRadius: 14, strokeColor: Color.orange.opacity(0.3))
-            
-        } else {
-            // Priority 5: Normal Secure Corridor Monitoring
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(Color.green)
-                        .frame(width: 8, height: 8)
-                    Text("ON ROUTE")
-                        .font(.caption2)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.green)
-                }
-                
-                Spacer()
-                
-                if let destCoord = viewModel.destinationCoordinate,
-                   let curLoc = viewModel.locationManager.currentLocation {
-                    let distKm = curLoc.distance(from: CLLocation(latitude: destCoord.latitude, longitude: destCoord.longitude)) / 1000.0
-                    Text(String(format: "%.1f km left", distKm))
-                        .font(.caption2)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color.secondaryText)
-                }
-                
-                if let spd = viewModel.locationManager.currentLocation?.speed, spd > 0 {
-                    Text(String(format: "· %.0f km/h", spd * 3.6))
-                        .font(.caption2)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color.secondaryText)
-                }
-                
-                Button(action: onOpenSettings) {
-                    Image(systemName: "gearshape.fill")
-                        .font(.caption)
-                        .foregroundStyle(.gray)
-                }
-                .accessibilityIdentifier("settingsButton")
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .appleGlassCard(cornerRadius: 14, strokeColor: Color.green.opacity(0.3))
-        }
-    }
-}
-
-// MARK: - Isolated Active Trip Bottom Drawer View
-
-struct ActiveTripBottomDrawerView: View {
-    var viewModel: AppViewModel
-    @Binding var alertMessage: String
-    @Binding var showAlertError: Bool
-    
-    var body: some View {
-        VStack(spacing: 12) {
-            // Header Row: Destination + ETA + Red SOS
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "car.fill")
-                            .foregroundStyle(.cyan)
-                            .font(.subheadline)
-                        Text(viewModel.destinationName.isEmpty ? "Destination" : viewModel.destinationName)
-                            .font(.headline)
-                            .fontWeight(.bold)
-                            .foregroundStyle(Color.primaryText)
-                            .lineLimit(1)
-                    }
-                    
-                    if let currentETA = viewModel.locationManager.currentETA {
-                        Text("ETA \(formattedTime(currentETA))")
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(Color.secondaryText)
-                    }
-                }
-                
-                Spacer()
-                
-                // Red SOS Button
-                Button(action: { viewModel.manualSOS() }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "exclamationmark.shield.fill")
-                            .font(.caption)
-                        Text("SOS")
-                            .font(.caption)
-                            .fontWeight(.black)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color.red)
-                    .clipShape(Capsule())
-                    .shadow(color: Color.red.opacity(0.4), radius: 6, x: 0, y: 2)
-                }
-                .accessibilityIdentifier("sosNowButton")
-            }
-            .padding(.horizontal, 16)
-            
-            Divider()
-                .background(Color.adaptiveDivider)
-                .padding(.horizontal, 16)
-            
-            // Countdown & Progress Bar
-            VStack(spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(viewModel.displayTimerString)
-                        .font(.system(size: 32, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color.primaryText)
-                    
-                    Text("REMAINING")
-                        .font(.caption2)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.gray)
-                    
-                    Spacer()
-                    
-                    // Quick Extension Pills
-                    HStack(spacing: 6) {
-                        Button("+5m") {
-                            withAnimation { viewModel.extendTripManually(minutes: 5) }
-                        }
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.cyan)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(Color.cyan.opacity(0.15))
-                        .clipShape(Capsule())
-                        
-                        Button("+10m") {
-                            withAnimation { viewModel.extendTripManually(minutes: 10) }
-                        }
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.cyan)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(Color.cyan.opacity(0.15))
-                        .clipShape(Capsule())
-                        .accessibilityIdentifier("extendButton")
-                        
-                        Button("+15m") {
-                            withAnimation { viewModel.extendTripManually(minutes: 15) }
-                        }
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.cyan)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(Color.cyan.opacity(0.15))
-                        .clipShape(Capsule())
-                        
-                        Button("...") {
-                            viewModel.showTimeExtensionSheet = true
-                        }
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.gray)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(Color.cardBorder)
-                        .clipShape(Capsule())
-                    }
-                }
-                .padding(.horizontal, 16)
-                
-                let progressFraction = max(0, min(viewModel.remainingTime / viewModel.totalTripDuration, 1.0))
-                ProgressView(value: progressFraction)
-                    .tint(.cyan)
-                    .padding(.horizontal, 16)
-            }
-            
-            // Undo Toast
-            if viewModel.showUndoToast, let lastSeconds = viewModel.lastManualExtensionSeconds {
-                HStack(spacing: 8) {
-                    let mins = Int(lastSeconds / 60)
-                    Image(systemName: "clock.arrow.circlepath")
-                        .foregroundStyle(.cyan)
-                    Text("Added +\(mins)m to safety timer")
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color.primaryText)
-                    Spacer()
-                    Button("Undo") {
-                        withAnimation { viewModel.undoLastTripExtension() }
-                    }
-                    .font(.caption)
-                    .fontWeight(.bold)
-                    .foregroundStyle(.cyan)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Color.cyan.opacity(0.2))
-                    .clipShape(Capsule())
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .background(Color.elevatedBackground)
-                .cornerRadius(10)
-                .padding(.horizontal, 16)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
-            
-            // Arrival Banner
-            if viewModel.showArrivalBanner {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.title3)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("You've Arrived!")
-                            .font(.subheadline)
-                            .fontWeight(.bold)
-                            .foregroundStyle(Color.primaryText)
-                        Text("Slide below to confirm you are safe.")
-                            .font(.caption)
-                            .foregroundStyle(Color.secondaryText)
-                    }
-                    Spacer()
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Color.green.opacity(0.18))
-                .cornerRadius(12)
-                .padding(.horizontal, 16)
-            }
-            
-            // Safe Slider to end trip
-            SafeSlider {
-                viewModel.endTrip { success in
-                    if !success {
-                        alertMessage = "Verification failed. Please try again."
-                        showAlertError = true
-                    }
-                }
-            }
-            .padding(.top, 4)
-            .padding(.bottom, 24)
-        }
-        .padding(.top, 12)
-        .background(
-            Color.panelBackground
-                .clipShape(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: 28,
-                        bottomLeadingRadius: 0,
-                        bottomTrailingRadius: 0,
-                        topTrailingRadius: 28
-                    )
-                )
-                .overlay(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: 28,
-                        bottomLeadingRadius: 0,
-                        bottomTrailingRadius: 0,
-                        topTrailingRadius: 28
-                    )
-                    .stroke(Color.cardBorder, lineWidth: 1)
-                )
-                .shadow(color: Color.panelShadow, radius: 16, x: 0, y: -4)
-                .ignoresSafeArea(edges: .bottom)
-        )
-    }
-    
-    private func formattedTime(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        return formatter.string(from: date)
-    }
-}
-
-// MARK: - Native Directional Navigation Puck View with Rotating Cone Beam & Arrow
-
-struct NativeNavigationPuckView: View {
-    let location: CLLocation?
-    let heading: CLHeading?
-    let destinationCoordinate: CLLocationCoordinate2D?
-    let isActive: Bool
-    
-    /// Live true bearing in degrees (0...360) where phone/vehicle is oriented
-    private var bearing: Double {
-        if let h = heading, h.trueHeading >= 0 {
-            return h.trueHeading
-        } else if let h = heading, h.magneticHeading >= 0 {
-            return h.magneticHeading
-        } else if let loc = location, loc.course >= 0 {
-            return loc.course
-        } else if let loc = location, let dest = destinationCoordinate {
-            // Tangent bearing towards destination
-            let dLon = (dest.longitude - loc.coordinate.longitude) * .pi / 180.0
-            let lat1 = loc.coordinate.latitude * .pi / 180.0
-            let lat2 = dest.latitude * .pi / 180.0
-            let y = sin(dLon) * cos(lat2)
-            let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
-            let rawBearing = atan2(y, x) * 180.0 / .pi
-            return (rawBearing + 360.0).truncatingRemainder(dividingBy: 360.0)
-        }
-        return 0.0 // Default North
-    }
-    
-    var body: some View {
-        ZStack {
-            // MARK: - 1. Native Directional Field-of-View Cone (The Flashlight Beam)
-            HeadingBeamShape(aperture: 65)
-                .fill(
-                    RadialGradient(
-                        gradient: Gradient(stops: [
-                            .init(color: Color.cyan.opacity(0.60), location: 0.08),
-                            .init(color: Color.cyan.opacity(0.25), location: 0.45),
-                            .init(color: Color.cyan.opacity(0.00), location: 1.0)
-                        ]),
-                        center: .center,
-                        startRadius: 6,
-                        endRadius: 54
-                    )
-                )
-                .frame(width: 108, height: 108)
-                .rotationEffect(.degrees(bearing))
-                .animation(.easeOut(duration: 0.15), value: bearing)
-            
-            // MARK: - 2. Accuracy Glow & High-Contrast Halo
-            Circle()
-                .fill(Color.cyan.opacity(0.18))
-                .frame(width: 38, height: 38)
-            
-            Circle()
-                .fill(Color.white)
-                .frame(width: 24, height: 24)
-                .shadow(color: Color.black.opacity(0.35), radius: 4, x: 0, y: 2)
-            
-            // MARK: - 3. Royal Blue / Cyan Core
-            Circle()
-                .fill(Color(red: 0.0, green: 0.48, blue: 1.0))
-                .frame(width: 18, height: 18)
-            
-            // MARK: - 4. Direction Navigation Arrow
-            Image(systemName: "location.north.fill")
-                .font(.system(size: 10, weight: .black))
-                .foregroundStyle(.white)
-                .rotationEffect(.degrees(bearing))
-                .animation(.easeOut(duration: 0.15), value: bearing)
-        }
-    }
-}
-
-// MARK: - Native Directional Heading Beam Geometry
-
-struct HeadingBeamShape: Shape {
-    let aperture: Double // Angular span in degrees (e.g. 65°)
-    
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let radius = min(rect.width, rect.height) / 2.0
-        
-        // North is -90 degrees in SwiftUI standard coordinate space
-        let halfSpan = aperture / 2.0
-        let startAngle = Angle.degrees(-90.0 - halfSpan)
-        let endAngle = Angle.degrees(-90.0 + halfSpan)
-        
-        path.move(to: center)
-        path.addArc(
-            center: center,
-            radius: radius,
-            startAngle: startAngle,
-            endAngle: endAngle,
-            clockwise: false
-        )
-        path.closeSubpath()
-        return path
-    }
-}
-    
-

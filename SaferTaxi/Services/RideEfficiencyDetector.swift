@@ -10,6 +10,7 @@ struct RideEfficiencyResult {
     let distanceExcessPercent: Int
     let durationExcessPercent: Int
     let sinuosity: Double
+    let sinuosityRatio: Double
     let anomalyScore: Double
     let detailsMessage: String
 }
@@ -41,7 +42,8 @@ enum RideEfficiencyDetector {
         elapsedTimeSeconds: TimeInterval,
         initialTravelTimeSeconds: TimeInterval,
         isTrafficDelayed: Bool,
-        currentOffRouteDistanceMeters: CLLocationDistance
+        currentOffRouteDistanceMeters: CLLocationDistance,
+        expectedRouteSinuosity: Double = 1.0
     ) -> RideEfficiencyResult {
         let actualKm = cumulativeDistanceMeters / 1000.0
         let expectedKm = max(0.1, initialRouteDistanceMeters / 1000.0)
@@ -58,6 +60,7 @@ enum RideEfficiencyDetector {
                 distanceExcessPercent: 0,
                 durationExcessPercent: 0,
                 sinuosity: 1.0,
+                sinuosityRatio: 1.0,
                 anomalyScore: 0.0,
                 detailsMessage: "Trip progress under 25% threshold."
             )
@@ -81,10 +84,13 @@ enum RideEfficiencyDetector {
             }
         }
         
+        // Normalize against the planned route's baseline sinuosity
+        let sinuosityRatio = sinuosity / max(1.0, expectedRouteSinuosity)
+        
         // Feature Engineering for Core ML Inference
         let speedConsistency = (actualKm / max(0.01, elapsedMins / 60.0)) / 20.0
         let logMedianDistance = log1p(expectedKm)
-        let dtwRatio = sinuosity > 1.3 ? 1.8 : 1.0
+        let dtwRatio = sinuosityRatio > 1.25 ? 1.8 : 1.0
         
         var isCoreMLAnomalous = false
         var detourProbability: Double = 0.05
@@ -95,28 +101,28 @@ enum RideEfficiencyDetector {
                     distance_ratio: distanceRatio,
                     duration_ratio: durationRatio,
                     sinuosity: sinuosity,
-                    sinuosity_ratio: sinuosity / 1.0,
+                    sinuosity_ratio: sinuosityRatio,
                     dtw_ratio: dtwRatio,
                     speed_consistency: speedConsistency,
                     log_median_distance: logMedianDistance
                 )
                 let prediction = try model.prediction(input: input)
                 isCoreMLAnomalous = (prediction.is_anomalous == 1)
-                detourProbability = isCoreMLAnomalous ? 0.95 : 0.05
+                detourProbability = prediction.classProbability[1] ?? (isCoreMLAnomalous ? 0.85 : 0.05)
             } catch {
-                // Ignore prediction errors in production
+                TripLogger.coreMLPredictionError(error: error.localizedDescription)
             }
         }
         
         // Heuristic Dual Trigger Rule: >35% excess distance AND >30% duration delay (without traffic delay)
         let heuristicTrigger = (distanceRatio > 1.35) && (durationRatio > 1.30) && !isTrafficDelayed
-        let isInefficient = isCoreMLAnomalous || heuristicTrigger
+        let isInefficient = (isCoreMLAnomalous && !isTrafficDelayed) || heuristicTrigger
         
-        let anomalyScore = isCoreMLAnomalous ? 0.95 : min(1.0, max(0.0, (distanceRatio - 1.0) * 0.7 + (durationRatio - 1.0) * 0.5))
+        let anomalyScore = isCoreMLAnomalous ? detourProbability : min(1.0, max(0.0, (distanceRatio - 1.0) * 0.7 + (durationRatio - 1.0) * 0.5))
         
-        let confidencePercent = Int(detourProbability * 100)
-        let mlTag = isCoreMLAnomalous ? " (Core ML Flagged - \(confidencePercent)% Confidence)" : ""
-        let detailsMessage = "Route is +\(distanceExcessPercent)% longer (\(String(format: "%.1f", actualKm))km vs \(String(format: "%.1f", expectedKm))km optimal) and +\(durationExcessPercent)% slower\(mlTag)."
+        let delayMinutes = max(0, Int(round(elapsedMins - expectedMins)))
+        let delayString = delayMinutes > 0 ? " (+\(delayMinutes) min\(delayMinutes == 1 ? "" : "s") delay)" : ""
+        let detailsMessage = "Driven \(String(format: "%.1f", actualKm)) km vs \(String(format: "%.1f", expectedKm)) km planned\(delayString)."
         
         return RideEfficiencyResult(
             isInefficient: isInefficient,
@@ -125,6 +131,7 @@ enum RideEfficiencyDetector {
             distanceExcessPercent: distanceExcessPercent,
             durationExcessPercent: durationExcessPercent,
             sinuosity: sinuosity,
+            sinuosityRatio: sinuosityRatio,
             anomalyScore: anomalyScore,
             detailsMessage: detailsMessage
         )
